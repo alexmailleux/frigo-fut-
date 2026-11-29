@@ -192,3 +192,17 @@ export function defaultUnitFor(input) {
 export function isNewIngredient(input) {
   return resolveIngredient(input).status === 'unknown';
 }
+
+/** Ingrédients canoniques d'une ligne de recette (nom brut) ; [] si non reconnu. */
+export function recipeIngredientCanons(rawName) {
+  const m = RECIPE_NAME_MAP[rawName];
+  if (m) return m;
+  const r = resolveIngredient(rawName);
+  return r.ingredient && r.status !== 'ambiguous' ? [r.ingredient] : [];
+}
+/** Une recette contient-elle cet ingrédient (nom canonique) ? Pour un chip hors référentiel : recherche par texte. */
+export function recipeHasIngredient(recipeIngredients, chip) {
+  if (getIngredient(chip)) return recipeIngredients.some((i) => recipeIngredientCanons(i.name).includes(chip));
+  const q = normText(chip);
+  return !!q && recipeIngredients.some((i) => normText(i.name).includes(q));
+}

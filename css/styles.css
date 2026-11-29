@@ -905,3 +905,10 @@ label.field-label {
 /* v0.5.2 étape 5 : autocomplétion unifiée */
 .dropdown-panel.dropdown-up { top: auto; bottom: calc(100% + 6px); }
 .new-ing-hint { font-size: 11px; color: var(--text-light, #888); margin: 3px 2px 0; }
+
+/* v0.5.2 : barre de recherche double + filtres compacts */
+.search-row { display: flex; gap: 8px; align-items: flex-start; }
+.search-row > .input { flex: 1; min-width: 0; }
+.search-row .dropdown-wrap .input { width: 100%; }
+.chip-sm { font-size: 12px; padding: 4px 10px; white-space: nowrap; flex-shrink: 0; }
+.active-chips { flex-wrap: nowrap; overflow-x: auto; }

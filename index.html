@@ -108,7 +108,19 @@
       <!-- ============================= TAB: RECETTES ============================= -->
       <section v-show="activeTab==='recettes'">
 
-        <input class="input" v-model="recipeSearchQuery" placeholder="🔍 Rechercher une recette par son nom..." />
+        <!-- Deux barres distinctes : nom de recette / ingrédient -->
+        <div class="search-row">
+          <input class="input" v-model="recipeSearchQuery" placeholder="🔍 Nom de recette" autocomplete="off" />
+          <div class="dropdown-wrap" style="flex:1;margin-bottom:0;z-index:30;">
+            <input class="input" v-model="ingredientInput" @keyup.enter="addIngredientFilter" @focus="onIngredientFocus" @blur="onIngredientBlur" placeholder="🥕 Ingrédient" autocomplete="off" />
+            <div v-if="ingredientInputFocused && ingredientSuggestions.length" class="dropdown-panel" style="z-index:50;">
+              <div v-for="s in ingredientSuggestions" :key="s" class="dropdown-option" @mousedown.prevent="selectIngredientSuggestion(s)">
+                🔎 {{ s }}
+              </div>
+            </div>
+            <div v-if="refIsNew(ingredientInput)" class="new-ing-hint">✨ nouvel ingrédient (recherche par texte)</div>
+          </div>
+        </div>
 
         <div class="section-title mt-16">
           <h2>Bibliothèque de recettes</h2>
@@ -121,8 +133,34 @@
           <div class="chip chip-action" @click="openAddRecipe">➕ Ajouter une recette</div>
         </div>
 
-        <!-- 4 filtres par catégorie, multi-sélectionnables, cumulables -->
-        <div class="filter-grid-2x2 mt-8">
+        <div class="filter-actions-row mt-8">
+          <button class="filter-toggle-btn" @click="toggleFiltersOpen">
+            ⚙️ Filtres <span v-if="filtersButtonCount" class="count-badge">{{ filtersButtonCount }}</span>
+            <span class="caret">{{ filtersOpen ? '▴' : '▾' }}</span>
+          </button>
+          <div class="dropdown-wrap" style="flex:1;" :style="{zIndex: openDropdown==='sort' ? 60 : 36}">
+            <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('sort')" :disabled="showFridgeOnly">
+              ⇅ Trier : {{ showFridgeOnly ? 'Plus d\'ingrédients du Frigo' : ({name:'Nom', duration:'Durée', difficulty:'Difficulté'}[sortBy] || 'Défaut') }}
+              <span class="caret">▾</span>
+            </button>
+            <div v-if="openDropdown==='sort'" class="dropdown-panel">
+              <div class="dropdown-option" @click="setSortBy(null)">Par défaut</div>
+              <div class="dropdown-option" @click="setSortBy('name')">Nom (A → Z)</div>
+              <div class="dropdown-option" @click="setSortBy('duration')">Durée (croissant)</div>
+              <div class="dropdown-option" @click="setSortBy('difficulty')">Difficulté (facile → difficile)</div>
+            </div>
+          </div>
+        </div>
+        <div v-if="openDropdown" class="dropdown-scrim" @click="closeDropdown"></div>
+
+        <!-- Filtres actifs : une seule ligne défilante -->
+        <div v-if="ingredientFilterList.length || activeFilterChips.length" class="filter-chips active-chips mt-8">
+          <div v-for="(ing,i) in ingredientFilterList" :key="'ing-'+ing" class="chip active chip-sm" @click="removeIngredientFilter(i)">🥕 {{ ing }} ✕</div>
+          <div v-for="chip in activeFilterChips" :key="chip.list + chip.value" class="chip active chip-sm" @click="removeActiveFilterChip(chip)">{{ chip.value }} ✕</div>
+        </div>
+
+        <div v-if="filtersOpen" class="filters-block mt-16">
+        <div class="filter-grid-2x2">
           <div class="dropdown-wrap" :style="{zIndex: openDropdown==='protein' ? 60 : 36}">
             <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('protein')">
               🥩 Protéine <span v-if="selectedProteins.length" class="count-badge">{{ selectedProteins.length }}</span>
@@ -188,35 +226,8 @@
           </div>
         </div>
 
-        <!-- Résumé de toutes les sélections actives, retirables en un tap -->
-        <div v-if="activeFilterChips.length" class="filter-chips wrap mt-8">
-          <div v-for="chip in activeFilterChips" :key="chip.list + chip.value" class="chip active" style="display:flex;align-items:center;gap:6px;" @click="removeActiveFilterChip(chip)">
-            {{ chip.value }} <span style="font-weight:900;">✕</span>
-          </div>
-        </div>
 
-        <div class="filter-actions-row mt-8">
-          <button class="filter-toggle-btn" @click="toggleFiltersOpen">
-            ⏱️ Temps & ingrédients <span v-if="activeAdvancedFilterCount" class="count-badge">{{ activeAdvancedFilterCount }}</span>
-            <span class="caret">{{ filtersOpen ? '▴' : '▾' }}</span>
-          </button>
-          <div class="dropdown-wrap" style="flex:1;" :style="{zIndex: openDropdown==='sort' ? 60 : 36}">
-            <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('sort')" :disabled="showFridgeOnly">
-              ⇅ Trier : {{ showFridgeOnly ? 'Plus d\'ingrédients du Frigo' : ({name:'Nom', duration:'Durée', difficulty:'Difficulté'}[sortBy] || 'Défaut') }}
-              <span class="caret">▾</span>
-            </button>
-            <div v-if="openDropdown==='sort'" class="dropdown-panel">
-              <div class="dropdown-option" @click="setSortBy(null)">Par défaut</div>
-              <div class="dropdown-option" @click="setSortBy('name')">Nom (A → Z)</div>
-              <div class="dropdown-option" @click="setSortBy('duration')">Durée (croissant)</div>
-              <div class="dropdown-option" @click="setSortBy('difficulty')">Difficulté (facile → difficile)</div>
-            </div>
-          </div>
-        </div>
-        <div v-if="openDropdown" class="dropdown-scrim" @click="closeDropdown"></div>
-
-        <div v-if="filtersOpen" class="filters-block mt-16">
-          <div class="filter-label">Temps de préparation</div>
+          <div class="filter-label mt-16">Temps de préparation</div>
           <div class="range-slider">
             <div class="range-slider-track"></div>
             <div class="range-slider-range" :style="prepRangeStyle"></div>
@@ -228,24 +239,8 @@
             <span>{{ prepMaxMinutes >= prepSliderMax ? prepSliderMax + '+ min' : prepMaxMinutes + ' min' }}</span>
           </div>
 
-          <div class="filter-label mt-16">Ingrédients</div>
-          <div class="dropdown-wrap" style="z-index:20;">
-            <div style="display:flex;gap:6px;">
-              <input class="input" v-model="ingredientInput" @keyup.enter="addIngredientFilter" @focus="onIngredientFocus" @blur="onIngredientBlur" placeholder="Ex : chor... → chorizo" />
-              <button class="btn btn-secondary btn-sm" @click="addIngredientFilter">+</button>
-            </div>
-            <div v-if="ingredientInputFocused && ingredientSuggestions.length" class="dropdown-panel">
-              <div v-for="s in ingredientSuggestions" :key="s" class="dropdown-option" @mousedown.prevent="selectIngredientSuggestion(s)">
-                🔎 {{ s }}
-              </div>
-            </div>
-          </div>
-          <div v-if="ingredientFilterList.length" class="filter-chips wrap mt-8">
-            <div v-for="(ing,i) in ingredientFilterList" :key="ing" class="chip active" style="display:flex;align-items:center;gap:6px;">
-              {{ ing }} <span @click="removeIngredientFilter(i)" style="cursor:pointer;font-weight:900;">✕</span>
-            </div>
-          </div>
-          <div v-if="ingredientFilterList.length > 1" class="filter-chips mt-8">
+
+          <div v-if="ingredientFilterList.length > 1" class="filter-chips mt-16">
             <div class="chip" :class="{active: ingredientMatchMode==='any'}" @click="ingredientMatchMode='any'">Au moins un ingrédient</div>
             <div class="chip" :class="{active: ingredientMatchMode==='all'}" @click="ingredientMatchMode='all'">Tous les ingrédients</div>
           </div>

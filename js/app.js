@@ -9,8 +9,9 @@ import {
   uid,
   DISCRETE_UNITS,
 } from './utils.js';
+import Fuse from 'fuse.js';
 import { createStore } from './store.js';
-import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient } from './ingredients-ref.js';
+import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText } from './ingredients-ref.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -197,11 +198,12 @@ const app = Vue.createApp({
         .slice(0, 8);
     },
     ingredientSuggestions() {
-      const q = this.ingredientInput.trim().toLowerCase();
+      const q = this.ingredientInput.trim();
       if (!q) return [];
-      return this.allIngredientNames
-        .filter(n => n.toLowerCase().includes(q) && !this.ingredientFilterList.includes(n.toLowerCase()))
-        .slice(0, 8);
+      return suggestIngredients(q, 10).filter(n => !this.ingredientFilterList.includes(n)).slice(0, 8);
+    },
+    filtersButtonCount() {
+      return this.activeFilterChips.length + (this.prepMinMinutes > 0 || this.prepMaxMinutes < PREP_SLIDER_MAX ? 1 : 0);
     },
     prepRangeStyle() {
       const left = (this.prepMinMinutes / PREP_SLIDER_MAX) * 100;
@@ -240,9 +242,15 @@ const app = Vue.createApp({
     filteredRecipes() {
       let list = this.showOnlyMine ? this.customRecipes : this.allRecipes;
 
-      const q = this.recipeSearchQuery.trim().toLowerCase();
+      const q = normText(this.recipeSearchQuery);
       if (q) {
-        list = list.filter(r => r.title.toLowerCase().includes(q));
+        // Recherche par nom : sous-chaîne sans accents d'abord, sinon recherche tolérante aux fautes.
+        const direct = list.filter(r => normText(r.title).includes(q));
+        if (direct.length) list = direct;
+        else {
+          const fuse = new Fuse(list, { keys: ["title"], threshold: 0.35, ignoreLocation: true, minMatchCharLength: 3 });
+          list = fuse.search(this.recipeSearchQuery.trim()).map(x => x.item);
+        }
       }
 
       if (this.showFridgeOnly) {
@@ -274,7 +282,7 @@ const app = Vue.createApp({
       if (this.ingredientFilterList.length) {
         const queries = this.ingredientFilterList;
         list = list.filter(r => {
-          const matches = queries.map(iq => r.ingredients.some(i => i.name.toLowerCase().includes(iq)));
+          const matches = queries.map(iq => recipeHasIngredient(r.ingredients, iq));
           return this.ingredientMatchMode === "all" ? matches.every(Boolean) : matches.some(Boolean);
         });
       }
@@ -527,13 +535,13 @@ const app = Vue.createApp({
       this.prepMaxMinutes = v;
     },
     addIngredientFilter() {
-      const v = this.ingredientInput.trim().toLowerCase();
+      const v = canonicalName(this.ingredientInput);
       if (!v) return;
       if (!this.ingredientFilterList.includes(v)) this.ingredientFilterList.push(v);
       this.ingredientInput = "";
     },
     selectIngredientSuggestion(name) {
-      const v = name.trim().toLowerCase();
+      const v = name.trim();
       if (!this.ingredientFilterList.includes(v)) this.ingredientFilterList.push(v);
       this.ingredientInput = "";
       this.ingredientInputFocused = false;

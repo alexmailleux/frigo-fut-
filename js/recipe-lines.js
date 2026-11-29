@@ -21,8 +21,36 @@ export function nextServings(current, delta) {
   return Math.max(1, Number(current) + delta);
 }
 
-/** Copie de la recette : `name` unifié, `label` = texte d'origine. */
-export function normalizeRecipe(recipe) {
+export const BASE_MIN = 4;
+export const BASE_MAX = 8;
+
+// Décisions d'Alex (29/11/2026) : pour ces recettes, seul le nombre affiché change.
+const KEEP_QUANTITIES = new Set([
+  'lahmajin-petite-pizza-armenienne-a-la-viande',
+  'banh-bao-pate-de-viande-vietnamien',
+  'pate-a-galettes-de-ble-noir-traditionnelle'
+]);
+
+/**
+ * Portions de base ramenées entre BASE_MIN et BASE_MAX, quantités recalculées en proportion
+ * (sauf exceptions). Rien n'est écrit : la conversion se fait à la lecture.
+ */
+export function harmonizeServings(recipe) {
+  const base = Number(recipe.baseServings) || 2;
+  const target = Math.min(BASE_MAX, Math.max(BASE_MIN, base));
+  if (target === base) return { ...recipe, baseServings: base };
+  const factor = KEEP_QUANTITIES.has(recipe.id) ? 1 : target / base;
+  const scale = (qty) => (factor !== 1 && Number(qty) > 0 ? Math.round(qty * factor * 100) / 100 : qty);
+  return {
+    ...recipe,
+    baseServings: target,
+    ingredients: (recipe.ingredients || []).map((i) => ({ ...i, qty: scale(i.qty) }))
+  };
+}
+
+/** Copie de la recette : portions harmonisées, `name` unifié, `label` = texte d'origine. */
+export function normalizeRecipe(raw) {
+  const recipe = harmonizeServings(raw);
   return {
     ...recipe,
     ingredients: (recipe.ingredients || []).map((i) => {

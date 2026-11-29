@@ -29,6 +29,7 @@ const LS_KEYS = {
   quantityOverrides: "repas_local_quantity_overrides",
   favorites: "repas_local_favorites",
   weekIdeas: "repas_local_week_ideas",
+  sortPrefs: "repas_sort_prefs",
   customIngredients: "repas_local_custom_ingredients"
 };
 
@@ -42,6 +43,17 @@ function lsGet(key, fallback) {
 }
 function lsSet(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
+}
+
+/* ---------------------------------------------------------------------- */
+/* Préférences de l'appareil (même en mode Supabase)                       */
+/* ---------------------------------------------------------------------- */
+function loadSortPrefs() {
+  return lsGet(LS_KEYS.sortPrefs, null);
+}
+function saveSortPrefs(prefs) {
+  // Stockage plein ou refusé : le tri fonctionne quand même, il n'est juste pas mémorisé.
+  try { lsSet(LS_KEYS.sortPrefs, prefs); } catch (e) { console.info("Tri non mémorisé", e); }
 }
 
 /* ---------------------------------------------------------------------- */
@@ -746,4 +758,4 @@ function createStore() {
   return LocalStore;
 }
 
-export { createStore };
+export { createStore, loadSortPrefs, saveSortPrefs };

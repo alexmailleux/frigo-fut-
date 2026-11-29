@@ -384,7 +384,12 @@
         <div class="list-bottom-spacer"></div>
 
         <div class="add-item-bar">
-          <input class="input" v-model="newItemName" @keyup.enter="addManualItem" placeholder="Ajouter un article (ex: papier essuie-tout)" />
+          <div style="flex:1;position:relative;">
+            <input class="input" v-model="newItemName" @focus="newItemFocused=true" @blur="newItemFocused=false" @keyup.enter="addManualItem" placeholder="Ajouter un article (ex: papier essuie-tout)" autocomplete="off" />
+            <div v-if="newItemFocused && refSuggestions(newItemName).length" class="dropdown-panel dropdown-up" style="z-index:40;">
+              <div v-for="s in refSuggestions(newItemName)" :key="s" class="dropdown-option" @mousedown.prevent="pickShoppingName(s)">🔎 {{ s }}</div>
+            </div>
+          </div>
           <button class="btn btn-secondary" @click="addManualItem">+</button>
         </div>
       </section>
@@ -424,9 +429,17 @@
         <div class="list-bottom-spacer"></div>
 
         <div class="add-item-bar" style="flex-wrap:wrap;">
-          <input class="input" v-model="newFridgeItemName" @keyup.enter="addFridgeItemManual" placeholder="Nom (ex: yaourts)" style="flex:2;min-width:120px;" />
+          <div style="flex:2;min-width:120px;position:relative;">
+            <input class="input" v-model="newFridgeItemName" @input="onFridgeNameInput" @focus="fridgeNameFocused=true" @blur="fridgeNameFocused=false" @keyup.enter="addFridgeItemManual" placeholder="Nom (ex: yaourts)" autocomplete="off" />
+            <div v-if="fridgeNameFocused && refSuggestions(newFridgeItemName).length" class="dropdown-panel dropdown-up" style="z-index:40;">
+              <div v-for="s in refSuggestions(newFridgeItemName)" :key="s" class="dropdown-option" @mousedown.prevent="pickFridgeName(s)">🔎 {{ s }}</div>
+            </div>
+            <div v-if="refIsNew(newFridgeItemName)" class="new-ing-hint">✨ nouvel ingrédient</div>
+          </div>
           <input class="input" type="number" min="0" v-model="newFridgeItemQty" @keyup.enter="addFridgeItemManual" placeholder="Qté" style="flex:1;min-width:70px;" />
-          <input class="input" v-model="newFridgeItemUnit" @keyup.enter="addFridgeItemManual" placeholder="Unité" style="flex:1;min-width:70px;" />
+          <select class="input" v-model="newFridgeItemUnit" style="flex:1;min-width:70px;">
+            <option v-for="u in refUnits(newFridgeItemName, newFridgeItemUnit)" :key="u" :value="u">{{ u }}</option>
+          </select>
           <button class="btn btn-secondary" @click="addFridgeItemManual">+</button>
         </div>
       </section>
@@ -606,15 +619,16 @@
                 </div>
               </div>
               <div class="idea-extra-form">
-                <input class="input" style="flex:2;min-width:0;" v-model="extraName" @keyup.enter="addTemplateExtra" placeholder="Ingrédient" />
+                <div style="flex:2;min-width:0;position:relative;">
+                  <input class="input" v-model="extraName" @input="onExtraNameInput" @focus="extraNameFocused=true" @blur="extraNameFocused=false" @keyup.enter="addTemplateExtra" placeholder="Ingrédient" autocomplete="off" />
+                  <div v-if="extraNameFocused && refSuggestions(extraName).length" class="dropdown-panel" style="z-index:40;">
+                    <div v-for="s in refSuggestions(extraName)" :key="s" class="dropdown-option" @mousedown.prevent="pickExtraName(s)">🔎 {{ s }}</div>
+                  </div>
+                  <div v-if="refIsNew(extraName)" class="new-ing-hint">✨ nouvel ingrédient</div>
+                </div>
                 <input class="input" style="flex:1;min-width:0;" type="number" min="0" step="any" v-model="extraQty" @keyup.enter="addTemplateExtra" placeholder="Qté" />
                 <select class="input" style="flex:1;min-width:0;" v-model="extraUnit">
-                  <option value="g">g</option><option value="kg">kg</option>
-                  <option value="ml">ml</option><option value="l">l</option>
-                  <option value="cs">cs</option><option value="cc">cc</option>
-                  <option value="pièce">pièce</option><option value="gousse">gousse</option>
-                  <option value="sachet">sachet</option><option value="bouquet">bouquet</option>
-                  <option value="branche">branche</option><option value="boîte">boîte</option>
+                  <option v-for="u in refUnits(extraName, extraUnit)" :key="u" :value="u">{{ u }}</option>
                 </select>
                 <button class="btn btn-secondary btn-sm" @click="addTemplateExtra">+</button>
               </div>
@@ -806,21 +820,17 @@
           <div v-for="(ing,i) in recipeForm.ingredients" :key="i" style="display:flex;gap:6px;margin-bottom:8px;align-items:center;">
             <input class="input" style="width:64px;flex:none;" type="number" step="0.01" placeholder="Qté" v-model="ing.qty" />
             <select class="input" style="width:88px;flex:none;" v-model="ing.unit">
-              <option value="g">g</option><option value="kg">kg</option>
-              <option value="ml">ml</option><option value="l">l</option>
-              <option value="cs">cs</option><option value="cc">cc</option>
-              <option value="pièce">pièce</option><option value="gousse">gousse</option>
-              <option value="sachet">sachet</option><option value="bouquet">bouquet</option>
-              <option value="branche">branche</option><option value="boîte">boîte</option>
+              <option v-for="u in refUnits(ing.name, ing.unit).filter(x => x !== 'au-gout')" :key="u" :value="u">{{ u }}</option>
               <option value="au-gout">au goût</option>
             </select>
             <div style="flex:1;position:relative;">
-              <input class="input" placeholder="Ingrédient" v-model="ing.name" @focus="onIngredientRowFocus(i)" @blur="onIngredientRowBlur" />
+              <input class="input" placeholder="Ingrédient" v-model="ing.name" @focus="onIngredientRowFocus(i)" @blur="onIngredientRowBlur(i)" autocomplete="off" />
               <div v-if="activeIngredientRowIndex===i && ingredientRowSuggestions(ing.name).length" class="dropdown-panel" style="z-index:40;">
                 <div v-for="s in ingredientRowSuggestions(ing.name)" :key="s" class="dropdown-option" @mousedown.prevent="selectIngredientRowSuggestion(i, s)">
                   🔎 {{ s }}
                 </div>
               </div>
+              <div v-if="refIsNew(ing.name)" class="new-ing-hint">✨ nouvel ingrédient</div>
             </div>
             <button class="remove-x" @click="removeIngredientRow(i)">✕</button>
           </div>

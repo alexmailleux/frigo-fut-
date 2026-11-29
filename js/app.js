@@ -209,7 +209,7 @@ const app = Vue.createApp({
     ingredientSuggestions() {
       const q = this.ingredientInput.trim();
       if (!q) return [];
-      return suggestIngredients(q, 10).filter(n => !this.ingredientFilterList.includes(n)).slice(0, 8);
+      return suggestIngredients(q, 10).filter(n => !this.ingredientFilterList.includes(n)).slice(0, 20);
     },
     recipeNameSuggestions() {
       const raw = this.recipeSearchQuery.trim();

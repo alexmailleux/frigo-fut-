@@ -8,7 +8,8 @@ const res = (s) => resolveIngredient(s).ingredient;
 for (const [t, w] of [['carote','Carotte'],['carotes','Carotte'],['tomatte','Tomate'],['courjette','Courgette'],['champignion','Champignon'],['pome de terre','Pomme de terre'],['oignion','Oignon'],['echalotte','Échalote'],['percil','Persil'],['corriandre','Coriandre'],['somon','Saumon'],['cabilleau','Cabillaud'],['poullet','Poulet'],['mozarela','Mozzarella'],['parmezan','Parmesan'],['huile dolive','Huile d\'olive'],['gingenbre','Gingembre'],['cumun','Cumin'],['paprica','Paprika'],['beure','Beurre'],['bananne','Banane'],['patates','Pomme de terre'],['œufs','Œuf'],['ail hachée','Ail'],['yahourt','Yaourt']]) eq('faute ' + t, res(t), w);
 eq('ambigu poiron', resolveIngredient('poiron').status, 'ambiguous');
 eq('inconnu xyz', resolveIngredient('xyz').status, 'unknown');
-eq('variante', resolveIngredient('tomates cerises').status, 'variant');
+eq('variante', resolveIngredient('tomates anciennes').status, 'variant');
+eq('variété exacte', res('tomates cerises'), 'Tomate cerise');
 // recettes
 eq('composé', canonicalFromRecipeName('Persil plat et ciboulette frais'), ['Persil', 'Ciboulette']);
 eq('simple', canonicalFromRecipeName('Gousses d\'ail écrasées'), ['Ail']);

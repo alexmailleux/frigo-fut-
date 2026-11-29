@@ -10,7 +10,7 @@ import {
 } from './utils.js';
 import Fuse from 'fuse.js';
 import { createStore, loadSortPrefs, saveSortPrefs } from './store.js';
-import { sortRecipes, cleanSortPrefs } from './tri-logic.js';
+import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
@@ -81,6 +81,8 @@ const app = Vue.createApp({
       filtersOpen: false,
       sortBy: cleanSortPrefs(loadSortPrefs()).recipes.by, // null | 'name' | 'duration' | 'difficulty'
       sortDir: cleanSortPrefs(loadSortPrefs()).recipes.dir, // 'asc' | 'desc'
+      coursesSortDir: cleanSortPrefs(loadSortPrefs()).courses,
+      frigoSortDir: cleanSortPrefs(loadSortPrefs()).frigo,
       prepMinMinutes: 0,
       prepMaxMinutes: 90,
       ingredientFilterList: [],
@@ -420,8 +422,8 @@ const app = Vue.createApp({
         const cat = rayonOf(item.name) || categorizeIngredient(item.name);
         (groups[cat] = groups[cat] || []).push(item);
       }
-      for (const cat in groups) groups[cat].sort((a, b) => a.name.localeCompare(b.name, "fr"));
-      return order.filter(c => groups[c] && groups[c].length).map(c => ({ name: c, items: groups[c] }));
+      // Sert à l'écran et au texte partagé.
+      return sortGroups(order.filter(c => groups[c] && groups[c].length).map(c => ({ name: c, items: groups[c] })), this.coursesSortDir);
     },
     staplesList() {
       return this.aggregatedIngredients.filter(i => i.isStaple);
@@ -439,6 +441,10 @@ const app = Vue.createApp({
         (groups[cat] = groups[cat] || []).push(item);
       }
       return order.filter(c => groups[c] && groups[c].length).map(c => ({ name: c, items: groups[c] }));
+    },
+    // Affichage de l'onglet Frigo seulement : la fenêtre vide-frigo garde fridgeGrouped.
+    fridgeDisplayGrouped() {
+      return sortGroups(this.fridgeGrouped, this.frigoSortDir);
     },
     // Filet de sécurité : des idées improvisées toujours pertinentes,
     // choisies selon les rayons réellement présents au Frigo. Sert de
@@ -524,9 +530,17 @@ const app = Vue.createApp({
       this.sortDir = this.sortDir === "asc" ? "desc" : "asc";
       this.rememberSorts();
     },
+    toggleCoursesSort() {
+      this.coursesSortDir = this.coursesSortDir === "asc" ? "desc" : "asc";
+      this.rememberSorts();
+    },
+    toggleFrigoSort() {
+      this.frigoSortDir = this.frigoSortDir === "asc" ? "desc" : "asc";
+      this.rememberSorts();
+    },
     // Le choix de tri reste sur cet appareil (il n'est pas partagé par le foyer).
     rememberSorts() {
-      saveSortPrefs({ recipes: { by: this.sortBy, dir: this.sortDir } });
+      saveSortPrefs({ recipes: { by: this.sortBy, dir: this.sortDir }, courses: this.coursesSortDir, frigo: this.frigoSortDir });
     },
     toggleFiltersOpen() { this.filtersOpen = !this.filtersOpen; },
     onPrepMinInput(e) {

@@ -753,6 +753,7 @@ label.field-label {
 .filter-actions-row .dropdown-wrap { margin-bottom: 0; }
 .filter-actions-row .filter-toggle-btn { height: 42px; }
 .sort-dir-btn { min-width: 44px; font-size: 16px; }
+.list-sort-row { display: flex; justify-content: flex-end; }
 .filter-grid-2x2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

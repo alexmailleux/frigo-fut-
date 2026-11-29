@@ -11,7 +11,7 @@ import {
 import Fuse from 'fuse.js';
 import { createStore } from './store.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
-import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings } from './recipe-lines.js';
+import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
@@ -169,6 +169,8 @@ const app = Vue.createApp({
       return [...base, ...this.customRecipes].map(normalizeRecipe);
     },
     prepSliderMax() { return PREP_SLIDER_MAX; },
+    baseMin() { return BASE_MIN; },
+    baseMax() { return BASE_MAX; },
     allTagsLibrary() {
       const set = new Set();
       this.allRecipes.forEach(r => (r.tags || []).forEach(t => set.add(t)));
@@ -1275,7 +1277,7 @@ const app = Vue.createApp({
       this.recipeTagInput = "";
       this.recipeTagInputFocused = false;
       this.recipeForm = {
-        title: "", subtitle: "", baseServings: 2, prepMinutes: 30,
+        title: "", subtitle: "", baseServings: BASE_MIN, prepMinutes: 30,
         difficulty: "Facile", kcal: null, tags: [], emoji: this.randomEmoji(),
         sourceUrl: null,
         ingredients: [this.blankIngredient()],
@@ -1331,17 +1333,19 @@ const app = Vue.createApp({
       this.importError = ""; this.importLoading = true;
       try {
         const parsed = await this.store.importRecipeFromUrl(this.importUrl.trim());
+        // une recette importée pour 2 ou 12 arrive déjà ramenée entre 4 et 8
+        const scaled = harmonizeServings({ baseServings: parsed.baseServings, ingredients: parsed.ingredients || [] });
         this.recipeForm = {
           title: parsed.title || "",
           subtitle: parsed.subtitle || "",
-          baseServings: parsed.baseServings || 2,
+          baseServings: scaled.baseServings,
           prepMinutes: parsed.prepMinutes || 30,
           difficulty: "Facile",
           kcal: parsed.kcal || null,
           tags: (parsed.tags && parsed.tags.length) ? parsed.tags : ["Importée"],
           emoji: this.randomEmoji(),
           sourceUrl: this.importUrl.trim(),
-          ingredients: (parsed.ingredients && parsed.ingredients.length) ? parsed.ingredients : [this.blankIngredient()],
+          ingredients: scaled.ingredients.length ? scaled.ingredients : [this.blankIngredient()],
           steps: (parsed.steps && parsed.steps.length) ? parsed.steps : [""]
         };
         this.recipeFormMode = "manual";
@@ -1354,6 +1358,11 @@ const app = Vue.createApp({
 
     async saveRecipeForm() {
       if (!this.recipeForm.title.trim()) { this.showToast("Ajoute au moins un titre"); return; }
+      const base = Number(this.recipeForm.baseServings);
+      if (!Number.isInteger(base) || base < BASE_MIN || base > BASE_MAX) {
+        this.showToast(`Les portions de base vont de ${BASE_MIN} à ${BASE_MAX} : ajuste aussi les quantités`);
+        return;
+      }
       const cleanIngredients = this.recipeForm.ingredients
         .filter(i => i.name && i.name.trim())
         .map(i => ({ name: i.name.trim(), qty: i.qty === "" ? null : Number(i.qty) || null, unit: i.unit || "pièce", staple: !!i.staple }));
@@ -1368,7 +1377,7 @@ const app = Vue.createApp({
       const payload = {
         title: this.recipeForm.title.trim(),
         subtitle: this.recipeForm.subtitle.trim(),
-        baseServings: Number(this.recipeForm.baseServings) || 2,
+        baseServings: base,
         prepMinutes: Number(this.recipeForm.prepMinutes) || null,
         difficulty: this.recipeForm.difficulty,
         kcal: this.recipeForm.kcal ? Number(this.recipeForm.kcal) : null,

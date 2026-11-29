@@ -547,6 +547,23 @@
           </template>
         </div>
 
+        <div class="card mt-16" v-if="customIngredients.length">
+          <h3>Mes ingrédients ajoutés</h3>
+          <p class="text-light" style="font-size:12px;margin:4px 0 10px;">Partagés avec ton foyer. Modifie le rayon ou les unités (3 maximum).</p>
+          <div v-for="ci in customIngredients" :key="ci.id" style="border-top:1px solid var(--border);padding:10px 0;">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input class="input" :value="ci.name" @change="saveCustomIngredient(ci, {name: $event.target.value.trim() || ci.name})" style="flex:1;min-width:0;" />
+              <button class="remove-x" @click="deleteCustomIngredient(ci)" title="Supprimer">✕</button>
+            </div>
+            <select class="input mt-8" :value="ci.rayon" @change="saveCustomIngredient(ci, {rayon: $event.target.value})">
+              <option v-for="r in rayonOptions" :key="r" :value="r">{{ r }}</option>
+            </select>
+            <div class="filter-chips wrap mt-8">
+              <div v-for="u in genericUnits" :key="u" class="chip chip-sm" :class="{active: ci.units.includes(u)}" @click="toggleCustomUnit(ci, u)">{{ u }}</div>
+            </div>
+          </div>
+        </div>
+
         <button v-if="storeMode==='supabase'" class="btn btn-outline btn-block mt-24" @click="handleSignOut">Se déconnecter</button>
       </section>
 
@@ -927,6 +944,47 @@
           <div class="confirm-actions">
             <button class="btn btn-outline" @click="cancelFridgeEdit">Annuler</button>
             <button class="btn btn-primary" @click="confirmFridgeEdit">Enregistrer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- Classer un ingrédient inconnu (obligatoire : rayon + 1 à 3 unités) -->
+    <!-- ============================================================ -->
+    <div v-if="classifyModal" class="modal-overlay center-overlay" style="z-index:300;">
+      <div class="modal-sheet modal-center">
+        <div class="confirm-box" style="text-align:left;">
+          <h3 class="text-center">✨ Nouvel ingrédient</h3>
+          <p class="text-light" style="font-size:12.5px;text-align:center;margin:4px 0 0;">Classe-le une fois : l'app s'en souviendra pour toute la famille.</p>
+          <div v-if="classifyModal.suggestions.length" class="mt-8">
+            <div class="field-label">Tu voulais dire…</div>
+            <div class="filter-chips wrap">
+              <div v-for="sg in classifyModal.suggestions" :key="sg" class="chip" @click="pickClassifySuggestion(sg)">{{ sg }}</div>
+            </div>
+          </div>
+          <div class="field mt-16">
+            <label class="field-label">Nom</label>
+            <input class="input" v-model="classifyModal.name" />
+          </div>
+          <div class="field">
+            <label class="field-label">Rayon</label>
+            <select class="input" v-model="classifyModal.rayon">
+              <option value="" disabled>Choisir un rayon…</option>
+              <option v-for="r in rayonOptions" :key="r" :value="r">{{ r }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label">Unités (1 à 3, la première est la valeur par défaut)</label>
+            <div class="filter-chips wrap">
+              <div v-for="u in genericUnits" :key="u" class="chip chip-sm" :class="{active: classifyModal.units.includes(u)}" @click="toggleClassifyUnit(u)">
+                {{ classifyModal.units.indexOf(u) >= 0 ? (classifyModal.units.indexOf(u)+1) + '· ' : '' }}{{ u }}
+              </div>
+            </div>
+          </div>
+          <div class="confirm-actions">
+            <button class="btn btn-outline" @click="cancelClassify">Annuler</button>
+            <button class="btn btn-primary" :disabled="!classifyModal.name.trim() || !classifyModal.rayon || !classifyModal.units.length" @click="confirmClassify">Enregistrer</button>
           </div>
         </div>
       </div>

@@ -15,8 +15,24 @@ export function cleanSortPrefs(raw) {
     recipes: {
       by: RECIPE_CRITERIA.includes(recipes?.by) ? recipes.by : null,
       dir: direction(recipes?.dir)
-    }
+    },
+    courses: direction(raw?.courses),
+    frigo: direction(raw?.frigo)
   };
+}
+
+// « Autres » est le rayon fourre-tout : toujours en dernier (décision d'Alex, 29/11/2026).
+const LAST_AISLE = 'Autres';
+
+/**
+ * Courses et Frigo : rayons toujours par ordre alphabétique croissant ; `dir` ne trie que les
+ * articles à l'intérieur de chaque rayon. Renvoie des copies.
+ */
+export function sortGroups(groups, dir) {
+  const sign = dir === 'desc' ? -1 : 1;
+  return [...groups]
+    .sort((a, b) => (a.name === LAST_AISLE) - (b.name === LAST_AISLE) || byText(a.name, b.name))
+    .map((g) => ({ ...g, items: [...g.items].sort((a, b) => sign * byText(a.name, b.name)) }));
 }
 
 /**

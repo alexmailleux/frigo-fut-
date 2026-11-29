@@ -467,9 +467,10 @@ function makeSupaStore(client) {
     },
     async addRemovedOverride(key) {
       if (!currentFamilyId) return;
-      await client.from("list_overrides").upsert({
+      const { error } = await client.from("list_overrides").upsert({
         family_id: currentFamilyId, item_key: key, action: "removed"
       }, { onConflict: "family_id,item_key" });
+      if (error) throw error;
       return this.getOverrides();
     },
     // Décolle l'étiquette "retiré de la liste" — utilisé quand un article du
@@ -477,22 +478,25 @@ function makeSupaStore(client) {
     // courses la prochaine fois qu'une recette en a besoin.
     async removeRemovedOverride(key) {
       if (!currentFamilyId) return;
-      await client.from("list_overrides").delete()
+      const { error } = await client.from("list_overrides").delete()
         .eq("family_id", currentFamilyId).eq("item_key", key).eq("action", "removed");
+      if (error) throw error;
       return this.getOverrides();
     },
     async addManualItem(item) {
       if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
-      await client.from("list_overrides").insert({
+      const { error } = await client.from("list_overrides").insert({
         family_id: currentFamilyId, item_key: item.id, action: "manual",
         name: item.name, qty: item.qty, unit: item.unit
       });
+      if (error) throw error;
       return this.getOverrides();
     },
     async removeManualItem(id) {
       if (!currentFamilyId) return;
-      await client.from("list_overrides").delete()
+      const { error } = await client.from("list_overrides").delete()
         .eq("family_id", currentFamilyId).eq("item_key", id);
+      if (error) throw error;
       return this.getOverrides();
     },
 
@@ -548,7 +552,8 @@ function makeSupaStore(client) {
     },
     async removeFridgeItem(key) {
       if (!currentFamilyId) return {};
-      await client.from("fridge_items").delete().eq("family_id", currentFamilyId).eq("item_key", key);
+      const { error } = await client.from("fridge_items").delete().eq("family_id", currentFamilyId).eq("item_key", key);
+      if (error) throw error;
       return this.getFridgeItems();
     },
     async subtractFromFridge(key, qty) {
@@ -683,7 +688,8 @@ function makeSupaStore(client) {
     },
     async deleteQuantityOverride(key) {
       if (!currentFamilyId) return {};
-      await client.from("quantity_overrides").delete().eq("family_id", currentFamilyId).eq("item_key", key);
+      const { error } = await client.from("quantity_overrides").delete().eq("family_id", currentFamilyId).eq("item_key", key);
+      if (error) throw error;
       return this.getQuantityOverrides();
     },
     async updateManualItem(id, data) {

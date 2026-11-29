@@ -131,7 +131,7 @@ function rankSuggestions(k, f, limit) {
   }
   out.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length);
   let names = out.slice(0, limit).map((o) => o[1]);
-  if (names.length < limit) {
+  if (names.length < limit && k.length >= 3) {
     const extra = I().fuse.search(k, { limit }).map((r) => r.item.name).filter((n) => !names.includes(n));
     names = names.concat(extra).slice(0, limit);
   }

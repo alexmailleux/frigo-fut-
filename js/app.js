@@ -11,7 +11,7 @@ import {
 import Fuse from 'fuse.js';
 import { createStore } from './store.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
-import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap } from './recipe-lines.js';
+import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
@@ -990,8 +990,8 @@ const app = Vue.createApp({
     },
     closeModal() { this.openRecipeId = null; },
     async changeServings(delta) {
-      const next = this.modalServings + delta;
-      if (next < 1 || next > 6) return;
+      const next = nextServings(this.modalServings, delta);
+      if (next === this.modalServings) return;
       this.modalServings = next;
       const recipeId = this.openRecipeId;
       // Si la recette est déjà dans la semaine, on synchronise en direct ;

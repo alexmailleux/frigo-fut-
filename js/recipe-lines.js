@@ -16,6 +16,11 @@ export function lineName(label) {
   return canons.length === 1 ? canons[0] : text;
 }
 
+/** Bouton des portions : minimum 1, aucun maximum. */
+export function nextServings(current, delta) {
+  return Math.max(1, Number(current) + delta);
+}
+
 /** Copie de la recette : `name` unifié, `label` = texte d'origine. */
 export function normalizeRecipe(recipe) {
   return {

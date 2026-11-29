@@ -697,7 +697,7 @@
           <div class="servings-stepper">
             <button class="step-btn" :disabled="modalServings<=1" @click="changeServings(-1)">−</button>
             <div class="step-count"><b>{{ modalServings }}</b><small>PORTION{{ modalServings>1?'S':'' }}</small></div>
-            <button class="step-btn" :disabled="modalServings>=6" @click="changeServings(1)">+</button>
+            <button class="step-btn" @click="changeServings(1)">+</button>
           </div>
 
           <h3>Ingrédients</h3>

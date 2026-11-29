@@ -18,13 +18,15 @@
  *    shoppingListRaw, comme pour les recettes)
  */
 
-import { normalizeKey, isStapleIngredient, formatQty } from './utils.js';
+import { normalizeKey, isStapleIngredient, formatQty, categorizeIngredient } from './utils.js';
+import { resolveIngredient, getIngredient, templateAcceptsType } from './ingredients-ref.js';
 
 export const MAX_IDEAS = 5;
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// "suits" référence les rayons (mêmes noms que categorizeIngredient).
+// "suits" référence les rayons (mêmes noms que categorizeIngredient). Depuis la v0.5.2 c'est
+// un simple repli : le filtrage se fait par type d'ingrédient (TEMPLATE_TYPES, ingredients-data.js).
 export const FRIDGE_TEMPLATES = [
   { id: "tpl-soupe", emoji: "🍲", title: "Soupe improvisée",
     method: "Fais revenir les légumes du Frigo, couvre d'eau ou de bouillon, laisse mijoter 20 min, mixe (ou pas). Assaisonne selon ton goût.",
@@ -69,6 +71,22 @@ function templateById(id) {
 // Besoin ajouté à la liste de courses par les idées de la semaine, au même
 // format que les ingrédients de recettes. Le stock du Frigo est soustrait
 // plus loin (shoppingListRaw) : seul le manque apparaîtra réellement.
+/**
+ * Un article du Frigo convient-il à un gabarit ?
+ * Type connu du référentiel -> matrice type x gabarit (basiques jamais acceptés).
+ * Ingrédient inconnu -> repli sur l'ancien filtrage par rayon (« suits »).
+ * Renvoie le type (ou le rayon de repli) qui convient, ou null.
+ */
+export function templateFitKey(tpl, item) {
+  const r = resolveIngredient(item.name);
+  if (r.ingredient && r.status !== 'ambiguous') {
+    const ing = getIngredient(r.ingredient);
+    return ing && templateAcceptsType(tpl.id, ing.type) ? ing.type : null;
+  }
+  const cat = categorizeIngredient(item.name);
+  return tpl.suits.includes(cat) ? cat : null;
+}
+
 export function ideaContributions(weekIdeas) {
   const out = [];
   for (const idea of weekIdeas || []) {

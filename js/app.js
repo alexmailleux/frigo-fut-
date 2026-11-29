@@ -10,7 +10,7 @@ import {
   DISCRETE_UNITS,
 } from './utils.js';
 import { createStore } from './store.js';
-import { FRIDGE_TEMPLATES, MAX_IDEAS, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
+import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
 const PREP_SLIDER_MAX = 90;
@@ -438,9 +438,10 @@ const app = Vue.createApp({
     // complément quand peu de vraies recettes matchent bien.
     fridgeTemplateSuggestions() {
       if (!this.fridgeItemsList.length) return [];
-      const presentCats = new Set(this.fridgeGrouped.map(g => g.name));
+      // v0.5.2 : on compte les TYPES d'ingrédients utiles au gabarit (et non plus les rayons entiers)
+      const usable = this.fridgeItemsList.filter(i => !isStapleIngredient({ name: i.name, unit: i.unit, qty: i.qty, staple: false }));
       return FRIDGE_TEMPLATES
-        .map(tpl => ({ ...tpl, matchCount: tpl.suits.filter(c => presentCats.has(c)).length }))
+        .map(tpl => ({ ...tpl, matchCount: new Set(usable.map(i => templateFitKey(tpl, i)).filter(Boolean)).size }))
         .filter(tpl => tpl.matchCount > 0)
         .sort((a, b) => b.matchCount - a.matchCount)
         .slice(0, MAX_IDEAS);
@@ -450,20 +451,16 @@ const app = Vue.createApp({
       if (!this.openTemplateId) return null;
       return FRIDGE_TEMPLATES.find(t => t.id === this.openTemplateId) || null;
     },
-    // Articles du Frigo pertinents pour l'idée ouverte : tous ceux dont le
-    // rayon correspond aux catégories visées par le gabarit ("suits").
-    // NOTE : matching par rayon pour l'instant (ex. "Fruits & légumes"
-    // entier) ; à affiner ingrédient par ingrédient une fois le contenu
-    // des recettes vide-frigo validé.
+    // Articles du Frigo pertinents pour l'idée ouverte : ceux dont le TYPE est accepté par le
+    // gabarit (v0.5.2, matrice validée). Ingrédient inconnu : repli sur le rayon ("suits").
     openTemplateMatchedItems() {
       if (!this.openTemplate_) return [];
-      const suits = new Set(this.openTemplate_.suits);
+      const tpl = this.openTemplate_;
       return this.fridgeGrouped
-        .filter(g => suits.has(g.name))
         .map(g => ({
           category: g.name,
           // les basiques (sel, huile, épices…) sont exclus de la sélection
-          items: g.items.filter(i => !isStapleIngredient({ name: i.name, unit: i.unit, qty: i.qty, staple: false }))
+          items: g.items.filter(i => !isStapleIngredient({ name: i.name, unit: i.unit, qty: i.qty, staple: false }) && templateFitKey(tpl, i))
         }))
         .filter(g => g.items.length);
     }

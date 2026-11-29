@@ -901,3 +901,7 @@ label.field-label {
 .idea-qty .input { width: 90px; text-align: center; padding: 6px 8px; }
 .idea-warn { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--yellow-dark); }
 .idea-extra-form { display: flex; gap: 6px; margin-top: 6px; }
+
+/* v0.5.2 étape 5 : autocomplétion unifiée */
+.dropdown-panel.dropdown-up { top: auto; bottom: calc(100% + 6px); }
+.new-ing-hint { font-size: 11px; color: var(--text-light, #888); margin: 3px 2px 0; }

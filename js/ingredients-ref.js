@@ -165,3 +165,30 @@ export function normalizeUnit(qty, unit) {
   const c = CONVERSIONS[unit];
   return c ? { qty: qty * c[1], unit: c[0] } : { qty, unit };
 }
+
+/** Unités proposées par défaut pour un ingrédient inconnu. */
+export const GENERIC_UNITS = ['g', 'kg', 'ml', 'l', 'cs', 'cc', 'pièce', 'gousse', 'sachet', 'bouquet', 'branche', 'boîte'];
+
+/** Nom canonique si la saisie est reconnue (exacte ou faute corrigée), sinon la saisie nettoyée. */
+export function canonicalName(input) {
+  const t = String(input ?? '').trim();
+  const r = resolveIngredient(t);
+  return (r.status === 'exact' || r.status === 'corrected') && r.ingredient ? r.ingredient : t;
+}
+/** Unités autorisées pour une saisie (1 à 3 si connue ; liste générique sinon). `current` reste toujours visible. */
+export function unitOptionsFor(input, current = '') {
+  const r = resolveIngredient(input);
+  let u = r.ingredient && r.status !== 'ambiguous' ? allowedUnits(r.ingredient) : null;
+  u = u && u.length ? [...u] : [...GENERIC_UNITS];
+  if (current && !u.includes(current)) u.push(current);
+  return u;
+}
+/** Unité par défaut d'une saisie (null si inconnue). */
+export function defaultUnitFor(input) {
+  const r = resolveIngredient(input);
+  return r.ingredient && r.status !== 'ambiguous' ? defaultUnit(r.ingredient) : null;
+}
+/** true si la saisie ne correspond à aucun ingrédient connu. */
+export function isNewIngredient(input) {
+  return resolveIngredient(input).status === 'unknown';
+}

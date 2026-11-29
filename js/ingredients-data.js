@@ -1,5 +1,5 @@
-/* GÉNÉRÉ — référentiel d'ingrédients v0.5.2 (validé par Alex le 29/11/2026).
- * Ne pas éditer à la main : corriger dans la feuille de validation puis régénérer. */
+/* GÉNÉRÉ — référentiel v0.5.2, puis décisions v0.5.3 d'Alex (scripts/apply-verif-v053.mjs, 29/11/2026).
+ * Ne pas éditer à la main : corriger dans une feuille de validation puis régénérer. */
 
 export const TYPE_RAYON = {
   "aromate": "Fruits & légumes",
@@ -34,49 +34,48 @@ export const INGREDIENTS = [
   ["Basilic thaï", "aromate", 0, ["bouquet", "g"], ["Basilic thaï frais"]],
   ["Cerfeuil", "aromate", 0, ["bouquet", "g"], []],
   ["Ciboule", "aromate", 0, ["bouquet", "g"], ["ciboule hachée finement"]],
-  ["Ciboulette", "aromate", 0, ["bouquet", "g"], ["Ciboulette chinoise", "Ciboulette fraîche", "Ciboulette thaï"]],
+  ["Ciboulette", "aromate", 0, ["bouquet", "g"], ["Ciboulette fraîche"]],
   ["Citronnelle", "aromate", 0, ["pièce", "branche"], ["Citronnelle fraîche", "citronnelle"]],
-  ["Coriandre", "aromate", 0, ["bouquet", "g"], ["Coriandre fraîche", "coriandre fraîche (feuilles)", "coriandre fraîche avec tiges et racines", "feuilles de coriandre hachées"]],
+  ["Coriandre", "aromate", 0, ["bouquet", "g", "cc"], ["Coriandre fraîche", "coriandre fraîche (feuilles)", "coriandre fraîche avec tiges et racines", "feuilles de coriandre hachées", "Coriandre en poudre", "Coriandre moulue"]],
   ["Estragon", "aromate", 0, ["bouquet", "g"], []],
   ["Galanga", "aromate", 0, ["bouquet", "g"], []],
-  ["Gingembre", "aromate", 0, ["g", "pièce", "cc"], ["Gingembre frais", "Gingembre frais haché", "Purée de gingembre", "gingembre frais râpé ou jus de gingembre", "gingembre ou galanga"]],
+  ["Gingembre", "aromate", 0, ["g", "pièce", "cc"], ["Gingembre frais", "Gingembre frais haché", "gingembre frais râpé ou jus de gingembre", "gingembre ou galanga"]],
   ["Menthe", "aromate", 0, ["bouquet", "g"], ["Menthe fraîche"]],
-  ["Oignon", "aromate", 1, ["pièce", "g"], ["Oignon coupé en tranches fines", "Oignon jaune", "Oignon émincé", "Oignons", "Oignons hachés", "oignons moyens hachés", "oignons moyens émincés"]],
+  ["Oignon", "aromate", 0, ["pièce", "g"], ["Oignon coupé en tranches fines", "Oignon jaune", "Oignon émincé", "Oignons", "Oignons hachés", "oignons moyens hachés", "oignons moyens émincés"]],
   ["Oignon blanc", "aromate", 0, ["pièce", "g"], []],
   ["Oignon nouveau", "aromate", 0, ["bouquet", "pièce"], ["oignons nouveaux", "oignons verts tendres coupés très finement"]],
   ["Oignon rouge", "aromate", 0, ["pièce", "g"], []],
   ["Oignon vert", "aromate", 0, ["bouquet", "g"], ["cébette"]],
-  ["Origan", "aromate", 0, ["bouquet", "g"], []],
-  ["Persil", "aromate", 0, ["bouquet", "g"], ["Persil frisé frais", "Persil haché à la main", "Persil plat", "Persil plat frais", "persil frisé", "persil plat", "persil pour décorer"]],
-  ["Piment", "aromate", 0, ["pièce", "g"], ["Jalapeño", "Piment oiseau", "Piment rouge", "Piment vert", "Purée de piment", "petit piment", "piments verts"]],
-  ["Romarin", "aromate", 0, ["branche", "bouquet"], []],
+  ["Origan", "aromate", 0, ["bouquet", "g", "cc"], ["Origan séché"]],
+  ["Persil", "aromate", 0, ["bouquet", "g", "cc"], ["Persil haché à la main", "persil plat", "persil pour décorer", "Persil séché"]],
+  ["Piment", "aromate", 0, ["pièce", "g"], ["petit piment"]],
+  ["Romarin", "aromate", 0, ["branche", "bouquet", "cc"], ["Romarin séché"]],
   ["Sauge", "aromate", 0, ["bouquet", "g"], []],
   ["Thym", "aromate", 0, ["branche", "bouquet", "cc"], ["Thym séché"]],
   ["Échalote", "aromate", 0, ["pièce", "g"], ["échalotes", "échalotes (thaï si possible)"]],
   ["Boulgour", "cereale", 0, ["g"], ["Boulgour haché fin"]],
   ["Coquillette", "cereale", 0, ["g"], ["coquillettes"]],
-  ["Couscous", "cereale", 0, ["g"], ["Couscous perlé", "semoule de couscous grain moyen"]],
+  ["Couscous", "cereale", 0, ["g"], ["semoule de couscous grain moyen"]],
   ["Farfalle", "cereale", 0, ["g"], []],
   ["Feuilles de raviolis", "cereale", 0, ["g"], ["Feuillets à raviolis chinois"]],
   ["Flocons d'avoine", "cereale", 0, ["g"], ["avoine"]],
   ["Fusilli", "cereale", 0, ["g"], []],
   ["Gnocchi", "cereale", 0, ["g"], ["gnocchis"]],
-  ["Lasagne", "cereale", 0, ["g"], ["lasagnes"]],
   ["Macaroni", "cereale", 0, ["g"], ["macaronis"]],
   ["Millet", "cereale", 0, ["g"], []],
-  ["Nouilles", "cereale", 0, ["g"], ["Nouilles chinoises", "Nouilles complètes", "vermicelles"]],
+  ["Nouilles", "cereale", 0, ["g"], []],
   ["Nouilles de blé", "cereale", 0, ["g"], ["ramen (ou nouilles de blé chinoises)"]],
-  ["Nouilles de riz", "cereale", 0, ["g"], ["Nouilles de riz fraîches", "Nouilles plates de riz", "Vermicelles de riz"]],
+  ["Nouilles de riz", "cereale", 0, ["g"], ["Nouilles de riz fraîches"]],
   ["Nouilles udon", "cereale", 0, ["g"], ["Nouilles udon fraîches"]],
   ["Orge perlé", "cereale", 0, ["g"], ["orge"]],
   ["Polenta", "cereale", 0, ["g"], []],
-  ["Pâtes", "cereale", 0, ["g"], ["Casarecce", "Conchiglie", "Linguine", "Penne", "Rigatoni", "pates", "pattes", "pâte", "pâtes à la semoule de riz"]],
-  ["Pâtes à lasagnes", "cereale", 0, ["g"], []],
+  ["Pâtes", "cereale", 0, ["g"], ["pates", "pattes", "pâte"]],
+  ["Feuilles de lasagne", "cereale", 0, ["g"], ["Pâtes à lasagnes", "Lasagne", "lasagnes", "feuilles de lasagnes"]],
   ["Quinoa", "cereale", 0, ["g"], []],
-  ["Riz", "cereale", 0, ["g"], ["Riz basmati", "Riz jasmin", "Riz long grain", "Riz pour risotto", "Riz rond"]],
+  ["Riz", "cereale", 0, ["g"], []],
   ["Riz de chou-fleur", "cereale", 0, ["g"], []],
   ["Sarrasin", "cereale", 0, ["g"], []],
-  ["Semoule", "cereale", 0, ["g"], ["Semoule complète"]],
+  ["Semoule", "cereale", 0, ["g"], []],
   ["Spaghetti", "cereale", 0, ["g"], ["spagetti", "spaghettis"]],
   ["Tagliatelle", "cereale", 0, ["g"], ["tagliatelles"]],
   ["Torsade", "cereale", 0, ["g"], ["torsades"]],
@@ -85,104 +84,94 @@ export const INGREDIENTS = [
   ["Boudin", "charcuterie", 0, ["g", "pièce", "tranche"], []],
   ["Chipolata", "charcuterie", 0, ["g", "pièce", "tranche"], ["chipolatas"]],
   ["Chorizo", "charcuterie", 0, ["g", "pièce", "tranche"], []],
-  ["Jambon", "charcuterie", 0, ["tranche", "g", "pièce"], ["Dés de jambon", "Tranches de jambon blanc", "Tranches de jambon fumé", "jambon"]],
-  ["Jambon blanc", "charcuterie", 0, ["g", "pièce", "tranche"], []],
+  ["Jambon", "charcuterie", 0, ["tranche", "g", "pièce"], ["Dés de jambon", "Tranches de jambon blanc", "jambon", "Jambon blanc"]],
   ["Lard fumé", "charcuterie", 0, ["g", "pièce", "tranche"], ["Lard fumé entier", "Tranche de lard", "lard fumé"]],
   ["Lardons", "charcuterie", 0, ["g"], ["Lardons fumés"]],
   ["Merguez", "charcuterie", 0, ["pièce"], []],
   ["Palette", "charcuterie", 0, ["g", "pièce", "tranche"], ["palette"]],
   ["Pancetta", "charcuterie", 0, ["g", "pièce", "tranche"], []],
-  ["Saucisse", "charcuterie", 0, ["pièce"], ["Chair à saucisse (optionnel)", "Saucisses", "Saucisses fumées"]],
+  ["Saucisse", "charcuterie", 0, ["pièce"], ["Saucisses"]],
   ["Saucisse chinoise", "charcuterie", 0, ["g", "pièce", "tranche"], ["saucisse chinoise coupée en rondelles"]],
   ["Saucisse de Strasbourg", "charcuterie", 0, ["g", "pièce", "tranche"], ["saucisses de Strasbourg"]],
   ["Saucisse de porc", "charcuterie", 0, ["g", "pièce", "tranche"], ["Saucisse de porc aux épices", "Saucisse de porc, marjolaine et ail", "Saucisses de porc à la tomate et au romarin"]],
   ["Saucisse de poulet", "charcuterie", 0, ["g", "pièce", "tranche"], ["Saucisses de poulet assaisonnées"]],
   ["Saucisson", "charcuterie", 0, ["g", "pièce", "tranche"], []],
-  ["Concentré de tomate", "conserve", 0, ["cs", "boîte"], ["Concentré de tomates"]],
+  ["Concentré de tomate", "conserve", 0, ["cs", "boîte"], ["Concentré de tomates", "Pâte de tomate"]],
   ["Cornichon", "conserve", 0, ["boîte", "g"], ["Cornichons"]],
   ["Cœurs d'artichaut", "conserve", 0, ["boîte", "g"], []],
   ["Haricots rouges en boîte", "conserve", 0, ["boîte", "g"], []],
-  ["Lait de coco", "conserve", 0, ["ml", "boîte"], ["crème de coco", "lait de coco (pour la pâte)"]],
-  ["Lait de coco en boîte", "conserve", 0, ["boîte", "g"], []],
-  ["Maïs", "conserve", 0, ["boîte", "g"], ["Maïs en conserve"]],
+  ["Lait de coco", "conserve", 0, ["ml", "boîte"], ["lait de coco (pour la pâte)", "Lait de coco en boîte"]],
+  ["Maïs", "conserve", 0, ["boîte", "g"], ["Maïs en conserve", "Maïs doux"]],
   ["Olive", "conserve", 0, ["boîte", "g"], ["Olives vertes"]],
-  ["Passata", "conserve", 0, ["ml", "boîte", "g"], ["Passata de tomate", "Tomates concassées égouttées"]],
+  ["Passata", "conserve", 0, ["ml", "boîte", "g"], ["Passata de tomate"]],
   ["Pois chiches en boîte", "conserve", 0, ["boîte", "g"], []],
   ["Poivrons grillés", "conserve", 0, ["boîte", "g"], []],
   ["Purée", "conserve", 0, ["boîte", "g"], []],
-  ["Pâte de tomate", "conserve", 0, ["boîte", "g"], []],
   ["Thon en boîte", "conserve", 0, ["boîte", "g"], ["thon boite", "thon en conserve"]],
   ["Thon à l'huile", "conserve", 0, ["boîte", "g"], []],
   ["Tomates pelées", "conserve", 0, ["boîte", "g"], ["tomate pelée", "tomates en boîte"]],
-  ["Ail en poudre", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Ail semoule", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Badiane", "epice", 1, ["cc", "cs", "pincée"], ["Étoile de badiane"]],
-  ["Bicarbonate", "epice", 1, ["cc", "cs", "pincée"], ["bicarbonate de soude"]],
+  ["Ail en poudre", "epice", 1, ["cc", "cs", "pincée"], ["Ail semoule"]],
+  ["Badiane", "epice", 0, ["cc", "cs", "pincée"], ["Étoile de badiane"]],
+  ["Bicarbonate", "epice", 0, ["cc", "cs", "pincée"], ["bicarbonate de soude"]],
   ["Bouillon de bœuf", "epice", 1, ["cube", "ml"], ["Bouillon de bœuf à faible teneur en sel", "Cube de bouillon de bœuf", "Cube de bouillon de bœuf à faible teneur en sel", "Cubes de bouillon de bœuf"]],
   ["Bouillon de légumes", "epice", 1, ["cube", "ml"], ["Bouillon de champignons ou de légumes", "Bouillon de légumes à faible teneur en sel", "Bouillon de poisson ou de légumes", "Cube de bouillon de légumes", "Cube de bouillon de légumes à faible teneur en sel"]],
   ["Bouillon de poisson", "epice", 1, ["cc", "cs", "pincée"], ["fumet de poisson"]],
-  ["Bouillon de volaille", "epice", 1, ["cube", "ml"], ["Bouillon de poule", "Bouillon de poulet à faible teneur en sel", "bouillon de poule en poudre", "cubes de bouillon de poule"]],
-  ["Bouquet garni", "epice", 1, ["bouquet", "pièce"], ["bouquet garni (thym, laurier, persil)"]],
+  ["Bouillon de volaille", "epice", 0, ["cube", "ml"], ["Bouillon de poule", "Bouillon de poulet à faible teneur en sel", "bouillon de poule en poudre", "cubes de bouillon de poule"]],
+  ["Bouquet garni", "epice", 0, ["bouquet", "pièce"], ["bouquet garni (thym, laurier, persil)"]],
   ["Cannelle", "epice", 1, ["cc", "cs", "pincée"], ["Bâtons de cannelle", "cannelle en poudre"]],
   ["Cardamome", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Chapelure", "epice", 1, ["cc", "cs", "pincée"], ["Chapelure panko"]],
+  ["Chapelure", "epice", 0, ["cc", "cs", "pincée"], []],
   ["Clou de girofle", "epice", 1, ["cc", "cs", "pincée"], ["clous de girofle", "clous de girofle écrasés"]],
-  ["Coriandre en poudre", "epice", 1, ["cc", "cs", "pincée"], ["coriandre en poudre", "graines de coriandre"]],
-  ["Coriandre moulue", "epice", 1, ["cc", "cs", "pincée"], []],
   ["Cumin", "epice", 1, ["cc", "cs", "pincée"], ["Cumin en poudre", "cumin"]],
   ["Curcuma", "epice", 1, ["cc", "cs", "pincée"], ["Curcuma en poudre", "curcuma"]],
-  ["Curry", "epice", 1, ["cc", "cs", "sachet"], ["Curry doux en poudre", "Curry en poudre", "Épices de curry jaune", "Épices de curry vert"]],
-  ["Farine", "epice", 1, ["g", "cs"], ["Farine de sarrasin", "Farine type 55", "farine tamisée"]],
-  ["Furikake", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Fécule", "epice", 1, ["cc", "cs", "pincée"], ["fécule de pomme de terre", "maïzena"]],
-  ["Garam masala", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Genièvre", "epice", 1, ["cc", "cs", "pincée"], ["grains de genièvre"]],
-  ["Gingembre en poudre", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Gingembre moulu", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Glutamate", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Gomasio", "epice", 1, ["sachet", "cc", "cs"], ["Gomasio aux fines herbes"]],
+  ["Curry", "epice", 1, ["cc", "cs", "sachet"], ["Curry doux en poudre", "Curry en poudre"]],
+  ["Farine", "epice", 1, ["g", "cs"], ["Farine type 55", "farine tamisée"]],
+  ["Furikake", "epice", 0, ["sachet", "cc", "cs"], []],
+  ["Fécule", "epice", 1, ["cc", "cs", "pincée"], []],
+  ["Garam masala", "epice", 0, ["sachet", "cc", "cs"], []],
+  ["Genièvre", "epice", 0, ["cc", "cs", "pincée"], ["grains de genièvre"]],
+  ["Gingembre moulu", "epice", 1, ["cc", "cs", "pincée"], ["Gingembre en poudre"]],
+  ["Glutamate", "epice", 0, ["cc", "cs", "pincée"], []],
+  ["Gomasio", "epice", 0, ["sachet", "cc", "cs"], ["Gomasio aux fines herbes"]],
   ["Herbes de Provence", "epice", 1, ["cc", "cs", "pincée"], []],
   ["Laurier", "epice", 1, ["feuille", "pièce"], ["Feuille de laurier", "laurier frais"]],
   ["Levure", "epice", 1, ["g", "sachet"], ["Levure de boulanger (en cube)", "levure"]],
   ["Levure chimique", "epice", 1, ["cc", "cs", "pincée"], []],
   ["Muscade", "epice", 1, ["cc", "cs", "pincée"], ["Noix de muscade"]],
   ["Mélange 5 épices", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Origan séché", "epice", 1, ["cc", "cs", "pincée"], []],
   ["Paprika", "epice", 1, ["cc", "cs", "pincée"], ["Paprika en poudre"]],
-  ["Paprika fumé", "epice", 1, ["cc", "cs", "pincée"], ["Paprika fumé en poudre"]],
-  ["Persil séché", "epice", 1, ["cc", "cs", "pincée"], []],
+  ["Paprika fumé", "epice", 0, ["cc", "cs", "pincée"], ["Paprika fumé en poudre"]],
   ["Piment d'Espelette", "epice", 1, ["cc", "cs", "pincée"], ["Piment d'Espelette, paprika ou cumin"]],
   ["Piment de Cayenne", "epice", 1, ["cc", "cs", "pincée"], ["cayenne"]],
   ["Piment en poudre", "epice", 1, ["cc", "cs", "pincée"], ["chili en poudre", "piment en poudre"]],
-  ["Poivre", "epice", 1, ["pincée", "cc"], ["Poivre 4 épices", "Poivre noir"]],
+  ["Poivre", "epice", 1, ["pincée", "cc"], ["Poivre noir"]],
   ["Ras el hanout", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Romarin séché", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Safran", "epice", 1, ["cc", "cs", "pincée"], ["Safran jaune"]],
-  ["Sel", "epice", 1, ["pincée", "cc"], ["Gros sel", "Sel de Guérande"]],
-  ["Sumac", "epice", 1, ["cc", "cs", "pincée"], []],
-  ["Tandoori masala", "epice", 1, ["sachet", "cc", "cs"], ["tandoori masala"]],
-  ["Vanille", "epice", 1, ["cc"], ["extrait de vanille"]],
-  ["Za'atar", "epice", 1, ["sachet", "cc", "cs"], ["Zaatar"]],
-  ["Épices africaines", "epice", 1, ["sachet", "cc", "cs"], ["Mélange d'épices africaines", "Mélange d’épices africaines"]],
-  ["Épices coréennes", "epice", 1, ["sachet", "cc", "cs"], ["Mélange d'épices coréennes", "Mélange d’épices coréennes"]],
-  ["Épices du Moyen-Orient", "epice", 1, ["sachet", "cc", "cs"], ["Mélange d'épices du Moyen-Orient"]],
-  ["Épices italiennes", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Épices mexicaines", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Épices pili-pili", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Épices pour BBQ", "epice", 1, ["sachet", "cc", "cs"], []],
-  ["Épices pour viande hachée", "epice", 1, ["sachet", "cc", "cs"], ["Mélange belge d'épices pour viande hachée"]],
-  ["Épices péruviennes", "epice", 1, ["sachet", "cc", "cs"], ["Mélange d'épices péruviennes", "Mélange d’épices péruviennes"]],
-  ["Épices siciliennes", "epice", 1, ["sachet", "cc", "cs"], ["Mélange d’épices siciliennes"]],
-  ["Épices à couscous", "epice", 1, ["sachet", "cc", "cs"], []],
+  ["Safran", "epice", 0, ["cc", "cs", "pincée"], ["Safran jaune"]],
+  ["Sel", "epice", 1, ["pincée", "cc"], ["Sel de Guérande"]],
+  ["Sumac", "epice", 0, ["cc", "cs", "pincée"], []],
+  ["Tandoori masala", "epice", 0, ["sachet", "cc", "cs"], ["tandoori masala"]],
+  ["Vanille", "epice", 0, ["cc"], ["extrait de vanille"]],
+  ["Za'atar", "epice", 0, ["sachet", "cc", "cs"], ["Zaatar"]],
+  ["Épices africaines", "epice", 0, ["sachet", "cc", "cs"], ["Mélange d'épices africaines", "Mélange d’épices africaines"]],
+  ["Épices coréennes", "epice", 0, ["sachet", "cc", "cs"], ["Mélange d'épices coréennes", "Mélange d’épices coréennes"]],
+  ["Épices du Moyen-Orient", "epice", 0, ["sachet", "cc", "cs"], ["Mélange d'épices du Moyen-Orient"]],
+  ["Épices italiennes", "epice", 0, ["sachet", "cc", "cs"], []],
+  ["Épices mexicaines", "epice", 0, ["sachet", "cc", "cs"], []],
+  ["Épices pili-pili", "epice", 0, ["sachet", "cc", "cs"], []],
+  ["Épices pour BBQ", "epice", 0, ["sachet", "cc", "cs"], []],
+  ["Épices pour viande hachée", "epice", 0, ["sachet", "cc", "cs"], ["Mélange belge d'épices pour viande hachée"]],
+  ["Épices péruviennes", "epice", 0, ["sachet", "cc", "cs"], ["Mélange d'épices péruviennes", "Mélange d’épices péruviennes"]],
+  ["Épices siciliennes", "epice", 0, ["sachet", "cc", "cs"], ["Mélange d’épices siciliennes"]],
+  ["Épices à couscous", "epice", 0, ["sachet", "cc", "cs"], []],
   ["Brie", "fromage", 0, ["g", "tranche"], ["Brie de Meaux"]],
   ["Camembert", "fromage", 0, ["g", "tranche"], []],
   ["Cheddar", "fromage", 0, ["g", "tranche"], ["Cheddar râpé"]],
   ["Comté", "fromage", 0, ["g", "tranche"], ["comte"]],
   ["Cream cheese", "fromage", 0, ["g", "tranche"], ["philadelphia"]],
   ["Emmental", "fromage", 0, ["g", "tranche"], ["emmental râpé"]],
-  ["Feta", "fromage", 0, ["g", "tranche"], ["Fromage à la grecque"]],
+  ["Feta", "fromage", 0, ["g", "tranche"], []],
   ["Fromage bleu", "fromage", 0, ["g", "tranche"], ["Dés de fromage bleu"]],
-  ["Fromage de chèvre", "fromage", 1, ["g", "tranche"], ["Bouchées de chèvre au miel", "Fromage de chèvre en bûche", "Fromage de chèvre frais", "chevre", "chèvre"]],
+  ["Fromage de chèvre", "fromage", 0, ["g", "tranche"], ["chevre", "chèvre"]],
   ["Fromage frais", "fromage", 0, ["g", "tranche"], []],
   ["Fromage râpé", "fromage", 0, ["g", "tranche"], ["Fromage italien râpé", "fromage rapé"]],
   ["Fromage à tartiner", "fromage", 0, ["g", "tranche"], ["boursin"]],
@@ -190,7 +179,7 @@ export const INGREDIENTS = [
   ["Gruyère", "fromage", 0, ["g", "tranche"], ["Gruyère râpé"]],
   ["Mascarpone", "fromage", 0, ["g", "tranche"], []],
   ["Mozzarella", "fromage", 0, ["g", "tranche"], ["Mozzarella râpée", "boule de mozzarella", "mozzarella fraîche"]],
-  ["Parmesan", "fromage", 0, ["g", "tranche"], ["Copeaux de Grana Padano AOP", "Parmesan en copeaux", "Parmesan râpé", "Parmigiano Reggiano AOP"]],
+  ["Parmesan", "fromage", 0, ["g", "tranche"], ["Parmesan en copeaux", "Parmesan râpé", "Parmigiano Reggiano AOP"]],
   ["Raclette", "fromage", 0, ["g", "tranche"], ["fromage à raclette"]],
   ["Reblochon", "fromage", 0, ["g", "tranche"], []],
   ["Ricotta", "fromage", 0, ["g", "tranche"], []],
@@ -200,9 +189,9 @@ export const INGREDIENTS = [
   ["Ananas", "fruit", 0, ["pièce", "g"], []],
   ["Banane", "fruit", 0, ["pièce", "g"], []],
   ["Cerise", "fruit", 0, ["pièce", "g"], []],
-  ["Citron", "fruit", 0, ["pièce"], ["Citrons"]],
-  ["Citron vert", "fruit", 0, ["pièce"], []],
-  ["Clémentine", "fruit", 0, ["pièce", "g"], ["mandarine"]],
+  ["Citron", "fruit", 0, ["pièce"], ["Citrons", "Jus de citron"]],
+  ["Citron vert", "fruit", 0, ["pièce"], ["jus de citron vert"]],
+  ["Clémentine", "fruit", 0, ["pièce", "g"], []],
   ["Datte", "fruit", 0, ["pièce", "g"], ["Morceaux de dattes séchées"]],
   ["Figue", "fruit", 0, ["pièce", "g"], []],
   ["Fraise", "fruit", 0, ["pièce", "g"], ["fraises"]],
@@ -220,7 +209,7 @@ export const INGREDIENTS = [
   ["Prune", "fruit", 0, ["pièce", "g"], []],
   ["Pêche", "fruit", 0, ["pièce", "g"], ["peche"]],
   ["Raisin", "fruit", 0, ["pièce", "g"], []],
-  ["Amande", "fruit_coque", 0, ["g", "cs"], ["Amandes effilées", "Amandes grillées et salées"]],
+  ["Amande", "fruit_coque", 0, ["g", "cs"], ["Amandes grillées et salées"]],
   ["Amandes en poudre", "fruit_coque", 0, ["g", "cs"], ["poudre d'amande"]],
   ["Cacahuète", "fruit_coque", 0, ["g", "cs"], ["Arachides", "Cacahuètes non salées", "Cacahuètes salées", "arachides émincées"]],
   ["Graines de chia", "fruit_coque", 0, ["g", "cs"], ["chia"]],
@@ -237,7 +226,7 @@ export const INGREDIENTS = [
   ["Pignon de pin", "fruit_coque", 0, ["g", "cs"], ["Pignons de pin"]],
   ["Pistache", "fruit_coque", 0, ["g", "cs"], ["Pistaches"]],
   ["Raisin sec", "fruit_coque", 0, ["g", "cs"], ["Raisins secs"]],
-  ["Beurre", "lait_creme", 1, ["g", "cs"], ["Beurre (pour la béchamel)", "Beurre allégé", "Beurre fondu", "Matière grasse"]],
+  ["Beurre", "lait_creme", 1, ["g", "cs"], ["Beurre (pour la béchamel)", "Beurre fondu"]],
   ["Crème aigre", "lait_creme", 0, ["ml", "cs"], ["Crème aigre bio"]],
   ["Crème fraîche", "lait_creme", 0, ["cs", "ml"], ["Crème fraîche légère", "Crème fraîche épaisse", "crème fraîche fouettée", "crème épaisse"]],
   ["Crème liquide", "lait_creme", 0, ["ml", "cs", "g"], ["Crème"]],
@@ -253,10 +242,10 @@ export const INGREDIENTS = [
   ["Avocat", "legume", 0, ["pièce", "g"], []],
   ["Betterave", "legume", 0, ["pièce", "g"], ["Betteraves rouges cuites"]],
   ["Blette", "legume", 0, ["pièce", "g"], ["bette", "blettes"]],
-  ["Brocoli", "legume", 0, ["pièce", "g"], ["Brocoli Bimi"]],
+  ["Brocoli", "legume", 0, ["pièce", "g"], []],
   ["Butternut", "legume", 0, ["pièce", "g"], ["courge butternut"]],
-  ["Carotte", "legume", 0, ["pièce", "g"], ["Carotte jaune", "Carottes", "Rondelles de carotte"]],
-  ["Champignon", "legume", 0, ["g", "boîte"], ["Champignons", "Champignons coupés", "Champignons de Paris", "Champignons de Paris en boîte", "Champignons grillés (ou autres légumes)", "champi", "champignon de paris", "champignons parfumés", "champis"]],
+  ["Carotte", "legume", 0, ["pièce", "g"], ["Carottes", "Rondelles de carotte"]],
+  ["Champignon", "legume", 0, ["g", "boîte"], ["Champignons", "Champignons coupés", "Champignons grillés (ou autres légumes)", "champi", "champis"]],
   ["Champignon portobello", "legume", 0, ["pièce", "g"], ["Portobello"]],
   ["Chou", "legume", 0, ["pièce", "g"], ["Feuilles de chou"]],
   ["Chou blanc", "legume", 0, ["pièce", "g"], ["chou blanc"]],
@@ -271,24 +260,23 @@ export const INGREDIENTS = [
   ["Concombre", "legume", 0, ["pièce", "g"], ["Mini-concombre"]],
   ["Courge spaghetti", "legume", 0, ["pièce", "g"], ["courge spaghetti"]],
   ["Courgette", "legume", 0, ["pièce", "g"], ["Courgettes", "zucchini"]],
-  ["Céleri", "legume", 0, ["pièce", "g"], ["Céleri-branche", "céleri"]],
+  ["Céleri", "legume", 0, ["pièce", "g"], ["céleri"]],
   ["Endive", "legume", 0, ["pièce", "g"], ["endives"]],
   ["Fenouil", "legume", 0, ["pièce", "g"], []],
   ["Fèves", "legume", 0, ["pièce", "g"], ["fève"]],
-  ["Haricots verts", "legume", 0, ["pièce", "g"], ["Haricots plats coupés", "Haricots verts coupés"]],
-  ["Maïs doux", "legume", 0, ["pièce", "g"], []],
+  ["Haricots verts", "legume", 0, ["pièce", "g"], ["Haricots verts coupés"]],
   ["Navet", "legume", 0, ["pièce", "g"], ["Navets", "raves ou navets"]],
   ["Pak-choï", "legume", 0, ["pièce", "g"], []],
   ["Panais", "legume", 0, ["pièce", "g"], []],
   ["Petit pois", "legume", 0, ["pièce", "g"], ["petipois", "petits pois"]],
   ["Poireau", "legume", 0, ["pièce", "g"], ["poireaux"]],
-  ["Poivron", "legume", 0, ["pièce", "g"], ["Poivron rouge", "Poivron rouge pointu", "Poivron vert pointu", "Poivrons", "poivrons rouges"]],
+  ["Poivron", "legume", 0, ["pièce", "g"], ["Poivrons"]],
   ["Potimarron", "legume", 0, ["pièce", "g"], ["Dés de potimarron"]],
   ["Radis", "legume", 0, ["pièce", "g"], []],
   ["Rutabaga", "legume", 0, ["pièce", "g"], []],
   ["Salsifis", "legume", 0, ["pièce", "g"], []],
-  ["Tomate", "legume", 0, ["pièce", "g"], ["Cubes de tomate", "Cubes de tomates", "Mini-tomates roma", "Tomate prune", "Tomates", "Tomates cerises rouges", "Tomates coupées en morceaux", "Tomates fraîches ou pelées", "Tomates prunes", "tomates moyennes mixées"]],
-  ["Épinards", "legume", 0, ["pièce", "g"], ["Épinards surgelés"]],
+  ["Tomate", "legume", 0, ["pièce", "g"], ["Tomates", "Tomates coupées en morceaux", "Tomates fraîches ou pelées", "tomates moyennes mixées"]],
+  ["Épinards", "legume", 0, ["pièce", "g"], []],
   ["Fèves de soja", "legumineuse", 0, ["g", "boîte"], ["Soja frais"]],
   ["Germes de soja", "legumineuse", 0, ["g", "boîte"], []],
   ["Haricot blanc", "legumineuse", 0, ["g", "boîte"], ["coco blanc", "haricots blancs"]],
@@ -298,22 +286,21 @@ export const INGREDIENTS = [
   ["Lentilles vertes", "legumineuse", 0, ["g", "boîte"], []],
   ["Pois cassés", "legumineuse", 0, ["g", "boîte"], []],
   ["Pois chiches", "legumineuse", 0, ["g", "boîte", "sachet"], ["pois chiche"]],
-  ["Bière", "liquide", 1, ["ml", "l"], ["Bière brune"]],
+  ["Bière", "liquide", 0, ["ml", "l"], ["Bière brune"]],
   ["Eau", "liquide", 1, ["ml", "l", "cs"], ["Eau bouillante", "Eau froide", "Eau pour la sauce"]],
-  ["Eau de rose", "liquide", 1, ["ml", "l"], []],
-  ["Jus d'orange", "liquide", 1, ["ml", "l"], ["jus d'orange"]],
-  ["Jus de citron", "liquide", 1, ["ml", "l"], []],
-  ["Rhum", "liquide", 1, ["ml", "l"], ["Rhum ou Grand Marnier"]],
-  ["Saké", "liquide", 1, ["ml", "l"], []],
-  ["Vin blanc", "liquide", 1, ["ml", "l"], ["riesling"]],
-  ["Vin rouge", "liquide", 1, ["ml", "l"], []],
-  ["Ghee", "matiere_grasse", 1, ["cs", "ml", "g"], ["beurre clarifié (ghee)"]],
-  ["Huile", "matiere_grasse", 1, ["cs", "ml"], ["Huile de sésame", "Huile de tournesol", "Huile pour graisser", "huile d'arachide", "huile végétale de colza"]],
+  ["Eau de rose", "liquide", 0, ["ml", "l"], []],
+  ["Jus d'orange", "liquide", 0, ["ml", "l"], ["jus d'orange"]],
+  ["Rhum", "liquide", 0, ["ml", "l"], ["Rhum ou Grand Marnier"]],
+  ["Saké", "liquide", 0, ["ml", "l"], []],
+  ["Vin blanc", "liquide", 0, ["ml", "l"], ["riesling"]],
+  ["Vin rouge", "liquide", 0, ["ml", "l"], []],
+  ["Ghee", "matiere_grasse", 0, ["cs", "ml", "g"], ["beurre clarifié (ghee)"]],
+  ["Huile", "matiere_grasse", 1, ["cs", "ml"], ["Huile pour graisser"]],
   ["Huile d'olive", "matiere_grasse", 1, ["cs", "ml"], ["Huile d'olive extra vierge", "Huile d'olive extra-vierge", "Huile d'olive vierge", "Huile d'olive vierge extra"]],
-  ["Huile de coco", "matiere_grasse", 1, ["cs", "ml", "g"], []],
-  ["Huile de colza", "matiere_grasse", 1, ["cs", "ml", "g"], []],
-  ["Margarine", "matiere_grasse", 1, ["g", "cs"], ["Beurre végétal"]],
-  ["Saindoux", "matiere_grasse", 1, ["cs", "ml", "g"], ["saindoux"]],
+  ["Huile de coco", "matiere_grasse", 0, ["cs", "ml", "g"], []],
+  ["Huile de colza", "matiere_grasse", 1, ["cs", "ml", "g"], ["huile végétale de colza"]],
+  ["Margarine", "matiere_grasse", 0, ["g", "cs"], ["Beurre végétal"]],
+  ["Saindoux", "matiere_grasse", 0, ["cs", "ml", "g"], ["saindoux"]],
   ["Œuf", "oeuf", 0, ["pièce"], ["Jaune d'œuf", "oeuf", "oeufs", "Œuf (facultatif)", "Œufs", "Œufs durs", "œufs", "œufs battus", "œufs durs coupés en dés"]],
   ["Baguette", "pain", 0, ["pièce", "tranche"], ["Demi-baguette"]],
   ["Biscotte", "pain", 0, ["pièce", "tranche"], ["Biscottes"]],
@@ -333,11 +320,10 @@ export const INGREDIENTS = [
   ["Tortilla", "pain", 0, ["pièce"], ["Mini-tortilla au blé complet", "Tortillas"]],
   ["Wrap", "pain", 0, ["pièce", "tranche"], ["wraps"]],
   ["Bar", "poisson", 0, ["g", "pièce"], ["loup"]],
-  ["Cabillaud", "poisson", 0, ["g", "pièce"], ["Filet de cabillaud"]],
+  ["Cabillaud", "poisson", 0, ["g", "pièce"], ["Filet de cabillaud", "Dos de cabillaud"]],
   ["Calamar", "poisson", 0, ["g", "pièce"], ["Calamars"]],
   ["Colin", "poisson", 0, ["g", "pièce"], []],
   ["Crevette", "poisson", 0, ["g", "pièce"], ["Crevettes", "Grosses crevettes", "crevettes crues", "crevettes décortiquées crues en petits morceaux"]],
-  ["Dos de cabillaud", "poisson", 0, ["g", "pièce"], []],
   ["Lieu noir", "poisson", 0, ["g", "pièce"], ["Filet de lieu noir"]],
   ["Maquereau", "poisson", 0, ["g", "pièce"], []],
   ["Merlu", "poisson", 0, ["g", "pièce"], ["Filet de merlu"]],
@@ -372,57 +358,55 @@ export const INGREDIENTS = [
   ["Houmous", "sauce", 0, ["cs", "cc"], ["hummus"]],
   ["Ketchup", "sauce", 0, ["cs", "cc"], ["Ketchup fumé"]],
   ["Ketjap", "sauce", 0, ["cs", "cc", "ml"], []],
-  ["Mayonnaise", "sauce", 1, ["cs", "cc"], ["Mayonnaise au citron et poivre noir", "Mayonnaise végétale", "mayo"]],
+  ["Mayonnaise", "sauce", 0, ["cs", "cc"], ["mayo"]],
   ["Miso", "sauce", 0, ["cs", "cc"], ["Miso blanc"]],
-  ["Moutarde", "sauce", 1, ["cs", "cc"], ["Moutarde à l'ancienne"]],
+  ["Moutarde", "sauce", 0, ["cs", "cc"], []],
   ["Moutarde de Dijon", "sauce", 0, ["cs", "cc"], ["moutarde dijon"]],
   ["Nuoc-mâm", "sauce", 0, ["cs", "cc"], ["Sauce nuoc-mâm", "nuoc mâm", "nuoc-mâm", "nuoc-mâm (pour le plat)"]],
-  ["Pesto", "sauce", 0, ["cs", "cc"], ["Crème de basilic"]],
+  ["Pesto", "sauce", 0, ["cs", "cc"], ["Crème de basilic", "Sauce pesto"]],
   ["Pâte de curry", "sauce", 0, ["cs", "cc"], ["pâte de curry rouge"]],
   ["Pâte de soja noir", "sauce", 0, ["cs", "cc"], []],
-  ["Sambal", "sauce", 0, ["cs", "cc"], ["Pâte épicée indonésienne"]],
-  ["Sambal oelek", "sauce", 0, ["cs", "cc"], []],
+  ["Sambal", "sauce", 0, ["cs", "cc"], ["Pâte épicée indonésienne", "Sambal oelek"]],
   ["Sauce Worcestershire", "sauce", 0, ["cs", "cc"], ["worcestershire"]],
   ["Sauce asiatique", "sauce", 0, ["cs", "cc"], ["Sauce asiatique douce"]],
-  ["Sauce au beurre blanc", "sauce", 1, ["cs", "cc"], []],
+  ["Beurre blanc", "sauce", 0, ["cs", "cc"], ["Sauce au beurre blanc"]],
   ["Sauce au curry", "sauce", 0, ["cs", "cc"], []],
   ["Sauce au yaourt", "sauce", 0, ["cs", "cc"], []],
   ["Sauce barbecue", "sauce", 0, ["cs", "cc"], ["Sauce BBQ"]],
   ["Sauce bulgogi", "sauce", 0, ["cs", "cc"], []],
   ["Sauce chili", "sauce", 0, ["cs", "cc"], ["Sauce au chili sucrée et épicée"]],
   ["Sauce d'huître", "sauce", 0, ["cs", "cc"], []],
-  ["Sauce de poisson", "sauce", 0, ["cs", "cc", "ml"], ["Sauce de poisson vegan"]],
+  ["Sauce de poisson", "sauce", 0, ["cs", "cc", "ml"], []],
   ["Sauce hoisin", "sauce", 0, ["cs", "cc", "g"], []],
   ["Sauce kimchi", "sauce", 0, ["cs", "cc"], []],
-  ["Sauce pesto", "sauce", 0, ["cs", "cc"], []],
-  ["Sauce soja", "sauce", 1, ["cs", "ml", "cc"], ["Sauce soja ou Tamari", "Sauce soja sucrée", "Sauce soja à faible teneur en sel", "sauce soja classique"]],
-  ["Sauce teriyaki", "sauce", 0, ["cs", "cc"], ["sauce Yakitori"]],
-  ["Sauce tomate", "sauce", 0, ["cs", "cc"], ["coulis", "coulis de tomate"]],
+  ["Sauce soja", "sauce", 1, ["cs", "ml", "cc"], ["Sauce soja ou Tamari", "Sauce soja à faible teneur en sel", "sauce soja classique"]],
+  ["Sauce teriyaki", "sauce", 0, ["cs", "cc"], []],
+  ["Sauce tomate", "sauce", 0, ["cs", "cc"], []],
   ["Sauce vietnamienne", "sauce", 0, ["cs", "cc"], []],
   ["Sriracha", "sauce", 0, ["cs", "cc"], []],
   ["Tabasco", "sauce", 0, ["cs", "cc"], []],
   ["Tahini", "sauce", 0, ["cs", "cc"], []],
-  ["Vinaigre", "sauce", 1, ["cs", "cc"], ["Vinaigre japonais", "vinaigre blanc"]],
-  ["Vinaigre balsamique", "sauce", 1, ["cs", "cc"], ["Vinaigre balsamique blanc", "Vinaigre balsamique noir"]],
+  ["Vinaigre", "sauce", 1, ["cs", "cc"], []],
+  ["Vinaigre balsamique", "sauce", 1, ["cs", "cc"], ["Vinaigre balsamique noir"]],
   ["Vinaigre de cidre", "sauce", 0, ["cs", "cc"], []],
-  ["Vinaigre de riz", "sauce", 0, ["cs", "cc"], []],
+  ["Vinaigre de riz", "sauce", 0, ["cs", "cc"], ["Vinaigre japonais"]],
   ["Vinaigre de vin", "sauce", 1, ["cs", "cc"], ["Vinaigre de vin blanc"]],
   ["Zhoug", "sauce", 0, ["cs", "cc"], []],
-  ["Cacao", "sucre", 1, ["g", "cs", "cc"], ["cacao en poudre"]],
-  ["Chocolat noir", "sucre", 1, ["g", "cs", "cc"], ["chocolat", "chocolat pâtissier"]],
+  ["Cacao", "sucre", 0, ["g", "cs", "cc"], ["cacao en poudre"]],
+  ["Chocolat noir", "sucre", 0, ["g", "cs", "cc"], ["chocolat", "chocolat pâtissier"]],
   ["Miel", "sucre", 1, ["cs", "cc"], []],
-  ["Sirop d'érable", "sucre", 1, ["g", "cs", "cc"], ["sirop d erable"]],
-  ["Sucre", "sucre", 1, ["g", "cs", "cc"], ["Cassonade", "Sucre en poudre", "sucre (pour le plat)", "sucre en morceaux", "sucre roux"]],
+  ["Sirop d'érable", "sucre", 0, ["g", "cs", "cc"], ["sirop d erable"]],
+  ["Sucre", "sucre", 1, ["g", "cs", "cc"], ["Sucre en poudre", "sucre (pour le plat)"]],
   ["Sucre vanillé", "sucre", 1, ["sachet"], []],
   ["Patate douce", "tubercule", 0, ["g", "pièce"], ["Patates douces"]],
-  ["Pomme de terre", "tubercule", 0, ["g", "pièce"], ["Dés de pommes de terre", "Grenailles", "Pommes de terre", "Pommes de terre (bintje)", "Quartiers de pommes de terre", "patate", "patates", "pdt"]],
+  ["Pomme de terre", "tubercule", 0, ["g", "pièce"], ["Dés de pommes de terre", "Pommes de terre", "Pommes de terre (bintje)", "Quartiers de pommes de terre", "patate", "patates", "pdt"]],
   ["Topinambour", "tubercule", 0, ["g", "pièce"], []],
-  ["Agneau", "viande", 1, ["g", "pièce"], ["Selles d'agneau ou morceaux tendres désossés"]],
-  ["Blanc de poulet", "viande", 0, ["g", "pièce"], ["Aiguillettes de poulet", "Blancs de poulet", "Blancs de poulet découpés en lanières", "Blancs de poulet en morceaux", "Escalopes de poulet", "Filet de poulet", "Gyros de poulet", "escalopes de poulet coupées en tranches fines", "Émincés de poulet aux épices kebab"]],
-  ["Bœuf", "viande", 0, ["g"], ["Boeuf maigre à braiser", "Bœuf maigre", "Bœuf mijoté en sauce", "Bœuf pour bourguignon", "Bœuf très tendre", "Paleron ou bourguignon de bœuf", "boeuf", "boeuf à pot-au-feu"]],
+  ["Agneau", "viande", 0, ["g", "pièce"], []],
+  ["Blanc de poulet", "viande", 0, ["g", "pièce"], ["Blancs de poulet", "Blancs de poulet découpés en lanières", "Blancs de poulet en morceaux", "Filet de poulet"]],
+  ["Bœuf", "viande", 0, ["g"], ["Boeuf maigre à braiser", "Bœuf maigre", "Bœuf mijoté en sauce", "Bœuf pour bourguignon", "Bœuf très tendre", "boeuf", "boeuf à pot-au-feu"]],
   ["Bœuf haché", "viande", 0, ["g", "pièce"], ["Boulettes de bœuf haché assaisonnées aux épices kefta", "Bœuf haché assaisonné", "Bœuf haché aux épices orientales"]],
   ["Canard", "viande", 0, ["g", "pièce"], []],
-  ["Cerf haché", "viande", 1, ["g", "pièce"], ["Boulettes de cerf aux herbes de Provence"]],
+  ["Cerf haché", "viande", 0, ["g", "pièce"], []],
   ["Cuisse de canard confite", "viande", 0, ["g", "pièce"], ["Cuisses de canard confites"]],
   ["Côte de porc", "viande", 0, ["g", "pièce"], ["côtes de porc"]],
   ["Dinde", "viande", 0, ["g", "pièce"], ["escalope de dinde"]],
@@ -431,16 +415,105 @@ export const INGREDIENTS = [
   ["Magret de canard", "viande", 0, ["g", "pièce"], ["magret"]],
   ["Os à moelle", "viande", 0, ["g", "pièce"], ["os à moelle"]],
   ["Pilon de poulet", "viande", 0, ["g", "pièce"], ["Pilons de poulet"]],
-  ["Porc", "viande", 0, ["g", "pièce"], ["Poitrine de porc laquée", "pork", "échine de porc"]],
+  ["Porc", "viande", 0, ["g", "pièce"], ["pork"]],
   ["Porc haché", "viande", 0, ["g", "pièce"], ["Viande de porc fermier hachée", "Viande hachée de porc", "porc haché", "échine de porc hachée"]],
   ["Poulet", "viande", 0, ["g", "pièce"], ["poulet coupé en morceaux avec carcasses"]],
   ["Poulet haché", "viande", 0, ["g", "pièce"], ["Poulet haché épicé à l'orientale"]],
   ["Rôti de porc", "viande", 0, ["g", "pièce"], []],
-  ["Sanglier", "viande", 0, ["g", "pièce"], ["Burger de sanglier"]],
+  ["Sanglier", "viande", 0, ["g", "pièce"], []],
   ["Steak de bœuf", "viande", 0, ["g", "pièce"], ["steaks de bœuf", "Émincés de steak"]],
   ["Steak haché", "viande", 0, ["g", "pièce"], []],
   ["Veau", "viande", 0, ["g", "pièce"], ["Blanquette de veau"]],
-  ["Viande hachée", "viande", 0, ["g", "pièce"], ["Viande hachée (ex: basse côte)", "Viande hachée 15% MG", "Viande hachée de bœuf, porc et veau assaisonnée"]]
+  ["Viande hachée", "viande", 0, ["g", "pièce"], ["Viande hachée (ex: basse côte)", "Viande hachée 15% MG", "Viande hachée de bœuf, porc et veau assaisonnée"]],
+  ["Penne", "cereale", 0, ["g"], []],
+  ["Rigatoni", "cereale", 0, ["g"], []],
+  ["Linguine", "cereale", 0, ["g"], []],
+  ["Casarecce", "cereale", 0, ["g"], []],
+  ["Conchiglie", "cereale", 0, ["g"], []],
+  ["Pâtes de riz", "cereale", 0, ["g"], ["pâtes à la semoule de riz"]],
+  ["Riz basmati", "cereale", 0, ["g"], []],
+  ["Riz jasmin", "cereale", 0, ["g"], []],
+  ["Riz long grain", "cereale", 0, ["g"], []],
+  ["Riz à risotto", "cereale", 0, ["g"], ["Riz pour risotto", "riz risotto"]],
+  ["Riz rond", "cereale", 0, ["g"], []],
+  ["Couscous perlé", "cereale", 0, ["g"], []],
+  ["Semoule complète", "cereale", 0, ["g"], []],
+  ["Nouilles chinoises", "cereale", 0, ["g"], []],
+  ["Nouilles complètes", "cereale", 0, ["g"], []],
+  ["Vermicelles", "cereale", 0, ["g"], []],
+  ["Vermicelles de riz", "cereale", 0, ["g"], []],
+  ["Nouilles plates de riz", "cereale", 0, ["g"], []],
+  ["Tomate cerise", "legume", 0, ["pièce", "g"], ["Tomates cerises rouges", "tomates cerises"]],
+  ["Tomate roma", "legume", 0, ["pièce", "g"], ["Mini-tomates roma", "Tomate prune", "Tomates prunes"]],
+  ["Tomates en cubes (conserve)", "conserve", 0, ["boîte", "g"], ["Cubes de tomates", "Cubes de tomate"]],
+  ["Tomates concassées", "conserve", 0, ["boîte", "g", "ml"], ["Tomates concassées égouttées"]],
+  ["Huile de sésame", "matiere_grasse", 1, ["cs", "ml"], []],
+  ["Huile de tournesol", "matiere_grasse", 1, ["cs", "ml"], []],
+  ["Huile d'arachide", "matiere_grasse", 1, ["cs", "ml"], []],
+  ["Cassonade", "sucre", 0, ["g", "cs", "cc"], ["sucre roux"]],
+  ["Sucre en morceaux", "sucre", 1, ["pièce", "g"], []],
+  ["Farine de sarrasin", "epice", 1, ["g", "cs"], []],
+  ["Maïzena", "epice", 1, ["cc", "cs", "pincée"], []],
+  ["Fécule de pomme de terre", "epice", 1, ["cc", "cs", "pincée"], []],
+  ["Panko", "epice", 0, ["cc", "cs", "pincée"], ["Chapelure panko"]],
+  ["Poivre 4 épices", "epice", 1, ["pincée", "cc"], []],
+  ["Gros sel", "epice", 1, ["pincée", "cc", "g"], []],
+  ["Curry vert", "epice", 1, ["cc", "cs", "sachet"], ["Épices de curry vert"]],
+  ["Curry jaune", "epice", 1, ["cc", "cs", "sachet"], ["Épices de curry jaune"]],
+  ["Graines de coriandre", "epice", 1, ["cc", "cs", "pincée"], []],
+  ["Matière grasse", "lait_creme", 1, ["g", "cs"], []],
+  ["Beurre allégé", "lait_creme", 1, ["g", "cs"], []],
+  ["Crème de coco", "conserve", 0, ["ml", "boîte"], []],
+  ["Fromage à la grecque", "fromage", 0, ["g", "tranche"], []],
+  ["Grana Padano", "fromage", 0, ["g", "tranche"], ["Copeaux de Grana Padano AOP"]],
+  ["Chèvre frais", "fromage", 0, ["g", "tranche"], ["Fromage de chèvre frais"]],
+  ["Bûche de chèvre", "fromage", 0, ["g", "tranche"], ["Fromage de chèvre en bûche"]],
+  ["Bouchées de chèvre au miel", "fromage", 0, ["pièce", "g"], []],
+  ["Jalapeño", "aromate", 0, ["pièce", "g"], []],
+  ["Piment oiseau", "aromate", 0, ["pièce", "g"], []],
+  ["Piment rouge", "aromate", 0, ["pièce", "g"], []],
+  ["Piment vert", "aromate", 0, ["pièce", "g"], ["piments verts"]],
+  ["Purée de piment", "sauce", 0, ["cc", "cs"], []],
+  ["Purée de gingembre", "sauce", 0, ["cc", "cs"], []],
+  ["Persil plat", "aromate", 0, ["bouquet", "g"], ["Persil plat frais"]],
+  ["Persil frisé", "aromate", 0, ["bouquet", "g"], ["Persil frisé frais"]],
+  ["Ciboulette chinoise", "aromate", 0, ["bouquet", "g"], []],
+  ["Ciboulette thaï", "aromate", 0, ["bouquet", "g"], []],
+  ["Champignon de Paris", "legume", 0, ["g", "boîte"], ["Champignons de Paris"]],
+  ["Champignon parfumé", "legume", 0, ["g", "boîte"], ["champignons parfumés"]],
+  ["Champignons en boîte", "conserve", 0, ["boîte", "g"], ["Champignons de Paris en boîte"]],
+  ["Poivron rouge", "legume", 0, ["pièce", "g"], ["poivrons rouges"]],
+  ["Poivron pointu", "legume", 0, ["pièce", "g"], ["Poivron rouge pointu", "Poivron vert pointu"]],
+  ["Carotte jaune", "legume", 0, ["pièce", "g"], []],
+  ["Brocoli bimi", "legume", 0, ["pièce", "g"], []],
+  ["Céleri-branche", "legume", 0, ["branche", "pièce", "g"], []],
+  ["Épinards surgelés", "legume", 0, ["g", "sachet"], []],
+  ["Haricots plats", "legume", 0, ["pièce", "g"], ["Haricots plats coupés"]],
+  ["Mandarine", "fruit", 0, ["pièce", "g"], []],
+  ["Pommes de terre grenailles", "tubercule", 0, ["g", "pièce"], ["Grenailles"]],
+  ["Amandes effilées", "fruit_coque", 0, ["g", "cs"], []],
+  ["Selle d'agneau", "viande", 0, ["g", "pièce"], ["Selles d'agneau ou morceaux tendres désossés", "selles d'agneau"]],
+  ["Aiguillettes de poulet", "viande", 0, ["g", "pièce"], []],
+  ["Escalope de poulet", "viande", 0, ["g", "pièce"], ["Escalopes de poulet", "escalopes de poulet coupées en tranches fines"]],
+  ["Gyros de poulet", "viande", 0, ["g", "pièce"], []],
+  ["Poulet kebab", "viande", 0, ["g", "pièce"], ["Émincés de poulet aux épices kebab"]],
+  ["Poitrine de porc", "viande", 0, ["g", "pièce"], ["Poitrine de porc laquée"]],
+  ["Échine de porc", "viande", 0, ["g", "pièce"], []],
+  ["Paleron", "viande", 0, ["g"], ["Paleron ou bourguignon de bœuf"]],
+  ["Jambon fumé", "charcuterie", 0, ["tranche", "g", "pièce"], ["Tranches de jambon fumé"]],
+  ["Chair à saucisse", "charcuterie", 0, ["g"], ["Chair à saucisse (optionnel)"]],
+  ["Saucisse fumée", "charcuterie", 0, ["pièce"], ["Saucisses fumées"]],
+  ["Burger de sanglier", "viande", 0, ["pièce", "g"], []],
+  ["Boulettes de cerf", "viande", 0, ["pièce", "g"], ["Boulettes de cerf aux herbes de Provence"]],
+  ["Mayonnaise végétale", "sauce", 0, ["cs", "cc"], []],
+  ["Mayonnaise au citron et poivre noir", "sauce", 0, ["cs", "cc"], []],
+  ["Moutarde à l'ancienne", "sauce", 0, ["cs", "cc"], []],
+  ["Sauce soja sucrée", "sauce", 0, ["cs", "ml", "cc"], []],
+  ["Sauce yakitori", "sauce", 0, ["cs", "cc"], []],
+  ["Sauce de poisson vegan", "sauce", 0, ["cs", "cc", "ml"], []],
+  ["Coulis de tomate", "sauce", 0, ["ml", "cs"], ["coulis"]],
+  ["Vinaigre blanc", "sauce", 1, ["cs", "cc"], []],
+  ["Vinaigre balsamique blanc", "sauce", 1, ["cs", "cc"], []]
 ];
 
 /** Types acceptés par gabarit du vide-frigo (étape 3). Absents = basiques, jamais proposés. */
@@ -618,10 +691,10 @@ export const RECIPE_NAME_MAP = {
   "Oignon"
  ],
  "Champignons de Paris en boîte": [
-  "Champignon"
+  "Champignons en boîte"
  ],
  "Paleron ou bourguignon de bœuf": [
-  "Bœuf"
+  "Paleron"
  ],
  "Tranche de lard": [
   "Lard fumé"
@@ -633,7 +706,7 @@ export const RECIPE_NAME_MAP = {
   "Concentré de tomate"
  ],
  "Matière grasse": [
-  "Beurre"
+  "Matière grasse"
  ],
  "Feuille de laurier": [
   "Laurier"
@@ -663,7 +736,7 @@ export const RECIPE_NAME_MAP = {
   "Saumon"
  ],
  "Semoule complète": [
-  "Semoule"
+  "Semoule complète"
  ],
  "Mélange d'épices africaines": [
   "Épices africaines"
@@ -684,10 +757,10 @@ export const RECIPE_NAME_MAP = {
   "Poivre"
  ],
  "Boulettes de cerf aux herbes de Provence": [
-  "Cerf haché"
+  "Boulettes de cerf"
  ],
  "Purée de gingembre": [
-  "Gingembre"
+  "Purée de gingembre"
  ],
  "Légumes à la provençale avec brocoli": [
   "Brocoli",
@@ -699,16 +772,16 @@ export const RECIPE_NAME_MAP = {
   "Épices africaines"
  ],
  "Persil plat frais": [
-  "Persil"
+  "Persil plat"
  ],
  "Fromage à la grecque": [
-  "Feta"
+  "Fromage à la grecque"
  ],
  "Bouillon de légumes à faible teneur en sel": [
   "Bouillon de légumes"
  ],
  "Huile de tournesol": [
-  "Huile"
+  "Huile de tournesol"
  ],
  "Cube de bouillon de bœuf": [
   "Bouillon de bœuf"
@@ -726,19 +799,19 @@ export const RECIPE_NAME_MAP = {
   "Pain pita"
  ],
  "Gyros de poulet": [
-  "Blanc de poulet"
+  "Gyros de poulet"
  ],
  "Lebné": [
   "Labné"
  ],
  "Céleri-branche": [
-  "Céleri"
+  "Céleri-branche"
  ],
  "Couscous perlé": [
-  "Couscous"
+  "Couscous perlé"
  ],
  "Cubes de tomates": [
-  "Tomate"
+  "Tomates en cubes (conserve)"
  ],
  "Saucisse de porc aux épices": [
   "Saucisse de porc"
@@ -747,10 +820,10 @@ export const RECIPE_NAME_MAP = {
   "Nouilles udon"
  ],
  "Tranches de jambon fumé": [
-  "Jambon"
+  "Jambon fumé"
  ],
  "Huile de sésame": [
-  "Huile"
+  "Huile de sésame"
  ],
  "Persil plat et menthe frais": [
   "Persil",
@@ -766,7 +839,7 @@ export const RECIPE_NAME_MAP = {
   "Thym"
  ],
  "Cubes de tomate": [
-  "Tomate"
+  "Tomates en cubes (conserve)"
  ],
  "Cube de bouillon de légumes": [
   "Bouillon de légumes"
@@ -775,7 +848,7 @@ export const RECIPE_NAME_MAP = {
   "Épices péruviennes"
  ],
  "Poivron rouge pointu": [
-  "Poivron"
+  "Poivron pointu"
  ],
  "Émincés de steak végétarien": [
   "Steak végétarien"
@@ -794,10 +867,10 @@ export const RECIPE_NAME_MAP = {
   "Potimarron"
  ],
  "Épices de curry jaune": [
-  "Curry"
+  "Curry jaune"
  ],
  "Riz long grain": [
-  "Riz"
+  "Riz long grain"
  ],
  "Viande de porc fermier hachée": [
   "Porc haché"
@@ -808,10 +881,10 @@ export const RECIPE_NAME_MAP = {
   "Basilic thaï"
  ],
  "Piment rouge": [
-  "Piment"
+  "Piment rouge"
  ],
  "Sauce de poisson vegan": [
-  "Sauce de poisson"
+  "Sauce de poisson vegan"
  ],
  "Eau bouillante": [
   "Eau"
@@ -852,7 +925,7 @@ export const RECIPE_NAME_MAP = {
   "Menthe"
  ],
  "Jalapeño": [
-  "Piment"
+  "Jalapeño"
  ],
  "Paprika fumé en poudre": [
   "Paprika fumé"
@@ -861,7 +934,7 @@ export const RECIPE_NAME_MAP = {
   "Huile d'olive"
  ],
  "Bouchées de chèvre au miel": [
-  "Fromage de chèvre"
+  "Bouchées de chèvre au miel"
  ],
  "Aneth et ciboulette frais": [
   "Aneth",
@@ -934,13 +1007,13 @@ export const RECIPE_NAME_MAP = {
   "Basilic thaï"
  ],
  "Épices de curry vert": [
-  "Curry"
+  "Curry vert"
  ],
  "Dés de tempeh": [
   "Tempeh"
  ],
  "Mayonnaise au citron et poivre noir": [
-  "Mayonnaise"
+  "Mayonnaise au citron et poivre noir"
  ],
  "Gomasio aux fines herbes": [
   "Gomasio"
@@ -952,7 +1025,7 @@ export const RECIPE_NAME_MAP = {
   "Lieu noir"
  ],
  "Riz jasmin": [
-  "Riz"
+  "Riz jasmin"
  ],
  "Oignon émincé": [
   "Oignon"
@@ -967,10 +1040,10 @@ export const RECIPE_NAME_MAP = {
   "Sauce asiatique"
  ],
  "Mayonnaise végétale": [
-  "Mayonnaise"
+  "Mayonnaise végétale"
  ],
  "Nouilles plates de riz": [
-  "Nouilles de riz"
+  "Nouilles plates de riz"
  ],
  "Menthe, coriandre et basilic thaï": [
   "Menthe",
@@ -987,7 +1060,7 @@ export const RECIPE_NAME_MAP = {
   "Harissa"
  ],
  "Poitrine de porc laquée": [
-  "Porc"
+  "Poitrine de porc"
  ],
  "Demi-baguette": [
   "Baguette"
@@ -1013,7 +1086,7 @@ export const RECIPE_NAME_MAP = {
   "Cacahuète"
  ],
  "Sauce soja sucrée": [
-  "Sauce soja"
+  "Sauce soja sucrée"
  ],
  "Filet de merlu": [
   "Merlu"
@@ -1027,19 +1100,19 @@ export const RECIPE_NAME_MAP = {
   "Crevette"
  ],
  "Brocoli Bimi": [
-  "Brocoli"
+  "Brocoli bimi"
  ],
  "Noix de coco râpée": [
   "Noix de coco"
  ],
  "Haricots plats coupés": [
-  "Haricots verts"
+  "Haricots plats"
  ],
  "Riz basmati": [
-  "Riz"
+  "Riz basmati"
  ],
  "Carotte jaune": [
-  "Carotte"
+  "Carotte jaune"
  ],
  "Sauce rouge épicée (harissa)": [
   "Harissa"
@@ -1070,7 +1143,7 @@ export const RECIPE_NAME_MAP = {
   "Beurre"
  ],
  "Vinaigre balsamique blanc": [
-  "Vinaigre balsamique"
+  "Vinaigre balsamique blanc"
  ],
  "Cubes de tomate à l'ail et oignon": [
   "Tomate",
@@ -1090,7 +1163,7 @@ export const RECIPE_NAME_MAP = {
   "Poivre"
  ],
  "Rigatoni": [
-  "Pâtes"
+  "Rigatoni"
  ],
  "Basilic frais": [
   "Basilic"
@@ -1102,7 +1175,7 @@ export const RECIPE_NAME_MAP = {
   "Pistache"
  ],
  "Penne": [
-  "Pâtes"
+  "Penne"
  ],
  "Bœuf haché aux épices orientales": [
   "Bœuf haché"
@@ -1129,28 +1202,28 @@ export const RECIPE_NAME_MAP = {
   "Saucisse de porc"
  ],
  "Riz pour risotto": [
-  "Riz"
+  "Riz à risotto"
  ],
  "Gouda râpé": [
   "Gouda"
  ],
  "Émincés de poulet aux épices kebab": [
-  "Blanc de poulet"
+  "Poulet kebab"
  ],
  "Linguine": [
-  "Pâtes"
+  "Linguine"
  ],
  "Tomates prunes": [
-  "Tomate"
+  "Tomate roma"
  ],
  "Falafels": [
   "Falafel"
  ],
  "Grenailles": [
-  "Pomme de terre"
+  "Pommes de terre grenailles"
  ],
  "Casarecce": [
-  "Pâtes"
+  "Casarecce"
  ],
  "Persil plat et ciboulette frais": [
   "Persil",
@@ -1163,13 +1236,13 @@ export const RECIPE_NAME_MAP = {
   "Ciboulette"
  ],
  "Mini-tomates roma": [
-  "Tomate"
+  "Tomate roma"
  ],
  "Fromage de chèvre frais": [
-  "Fromage de chèvre"
+  "Chèvre frais"
  ],
  "Conchiglie": [
-  "Pâtes"
+  "Conchiglie"
  ],
  "Saucisses de poulet assaisonnées": [
   "Saucisse de poulet"
@@ -1181,7 +1254,7 @@ export const RECIPE_NAME_MAP = {
   "Pain pita"
  ],
  "Poivron vert pointu": [
-  "Poivron"
+  "Poivron pointu"
  ],
  "Portobello": [
   "Champignon portobello"
@@ -1190,7 +1263,7 @@ export const RECIPE_NAME_MAP = {
   "Sauce barbecue"
  ],
  "Persil frisé frais": [
-  "Persil"
+  "Persil frisé"
  ],
  "Ciabatta complète": [
   "Ciabatta"
@@ -1211,10 +1284,10 @@ export const RECIPE_NAME_MAP = {
   "Crème aigre"
  ],
  "Aiguillettes de poulet": [
-  "Blanc de poulet"
+  "Aiguillettes de poulet"
  ],
  "Chapelure panko": [
-  "Chapelure"
+  "Panko"
  ],
  "Ketchup fumé": [
   "Ketchup"
@@ -1226,10 +1299,10 @@ export const RECIPE_NAME_MAP = {
   "Poulet haché"
  ],
  "Nouilles complètes": [
-  "Nouilles"
+  "Nouilles complètes"
  ],
  "Burger de sanglier": [
-  "Sanglier"
+  "Burger de sanglier"
  ],
  "Pain à burger aux graines de sésame": [
   "Pain à burger"
@@ -1238,7 +1311,7 @@ export const RECIPE_NAME_MAP = {
   "Tortilla"
  ],
  "Tomate prune": [
-  "Tomate"
+  "Tomate roma"
  ],
  "Mozzarella râpée": [
   "Mozzarella"
@@ -1247,10 +1320,10 @@ export const RECIPE_NAME_MAP = {
   "Bœuf haché"
  ],
  "Tomates cerises rouges": [
-  "Tomate"
+  "Tomate cerise"
  ],
  "Copeaux de Grana Padano AOP": [
-  "Parmesan"
+  "Grana Padano"
  ],
  "Noix concassées": [
   "Noix"
@@ -1278,13 +1351,13 @@ export const RECIPE_NAME_MAP = {
   "Curcuma"
  ],
  "graines de coriandre": [
-  "Coriandre en poudre"
+  "Graines de coriandre"
  ],
  "échalotes": [
   "Échalote"
  ],
  "crème de coco": [
-  "Lait de coco"
+  "Crème de coco"
  ],
  "pâte de curry rouge": [
   "Pâte de curry"
@@ -1299,19 +1372,19 @@ export const RECIPE_NAME_MAP = {
   "Basilic"
  ],
  "Épinards surgelés": [
-  "Épinards"
+  "Épinards surgelés"
  ],
  "Fromage de chèvre en bûche": [
-  "Fromage de chèvre"
+  "Bûche de chèvre"
  ],
  "Champignons de Paris": [
-  "Champignon"
+  "Champignon de Paris"
  ],
  "Poivron rouge": [
-  "Poivron"
+  "Poivron rouge"
  ],
  "Nouilles chinoises": [
-  "Nouilles"
+  "Nouilles chinoises"
  ],
  "Pain libanais complet": [
   "Pain pita"
@@ -1326,7 +1399,7 @@ export const RECIPE_NAME_MAP = {
   "Cumin"
  ],
  "Coriandre et gingembre en poudre": [
-  "Coriandre en poudre",
+  "Coriandre",
   "Gingembre moulu"
  ],
  "Œuf (facultatif)": [
@@ -1348,7 +1421,7 @@ export const RECIPE_NAME_MAP = {
   "Crème liquide"
  ],
  "Escalopes de poulet": [
-  "Blanc de poulet"
+  "Escalope de poulet"
  ],
  "Parmesan en copeaux": [
   "Parmesan"
@@ -1363,7 +1436,7 @@ export const RECIPE_NAME_MAP = {
   "Piment d'Espelette"
  ],
  "Beurre allégé": [
-  "Beurre"
+  "Beurre allégé"
  ],
  "Crème fraîche légère": [
   "Crème fraîche"
@@ -1372,7 +1445,7 @@ export const RECIPE_NAME_MAP = {
   "Parmesan"
  ],
  "Riz rond": [
-  "Riz"
+  "Riz rond"
  ],
  "Farine type 55": [
   "Farine"
@@ -1387,13 +1460,13 @@ export const RECIPE_NAME_MAP = {
   "Ail"
  ],
  "Tomates concassées égouttées": [
-  "Passata"
+  "Tomates concassées"
  ],
  "Persil haché à la main": [
   "Persil"
  ],
  "Purée de piment": [
-  "Piment"
+  "Purée de piment"
  ],
  "Blancs de poulet en morceaux": [
   "Blanc de poulet"
@@ -1417,7 +1490,7 @@ export const RECIPE_NAME_MAP = {
   "Gingembre"
  ],
  "Piment vert": [
-  "Piment"
+  "Piment vert"
  ],
  "Aubergines": [
   "Aubergine"
@@ -1484,7 +1557,7 @@ export const RECIPE_NAME_MAP = {
   "Sauce soja"
  ],
  "Vinaigre japonais": [
-  "Vinaigre"
+  "Vinaigre de riz"
  ],
  "Blanquette de veau": [
   "Veau"
@@ -1502,7 +1575,7 @@ export const RECIPE_NAME_MAP = {
   "Œuf"
  ],
  "Chair à saucisse (optionnel)": [
-  "Saucisse"
+  "Chair à saucisse"
  ],
  "Persil et basilic": [
   "Persil",
@@ -1515,7 +1588,7 @@ export const RECIPE_NAME_MAP = {
   "Échalote"
  ],
  "piments verts": [
-  "Piment"
+  "Piment vert"
  ],
  "gingembre ou galanga": [
   "Gingembre"
@@ -1527,7 +1600,7 @@ export const RECIPE_NAME_MAP = {
   "Coriandre"
  ],
  "coriandre en poudre": [
-  "Coriandre en poudre"
+  "Coriandre"
  ],
  "lait de coco (pour la pâte)": [
   "Lait de coco"
@@ -1539,7 +1612,7 @@ export const RECIPE_NAME_MAP = {
   "Aubergine"
  ],
  "poivrons rouges": [
-  "Poivron"
+  "Poivron rouge"
  ],
  "nuoc-mâm (pour le plat)": [
   "Nuoc-mâm"
@@ -1557,7 +1630,7 @@ export const RECIPE_NAME_MAP = {
   "Bœuf"
  ],
  "Ciboulette thaï": [
-  "Ciboulette"
+  "Ciboulette thaï"
  ],
  "Nouilles de riz fraîches": [
   "Nouilles de riz"
@@ -1581,7 +1654,7 @@ export const RECIPE_NAME_MAP = {
   "Oignon"
  ],
  "champignons parfumés": [
-  "Champignon"
+  "Champignon parfumé"
  ],
  "saucisse chinoise coupée en rondelles": [
   "Saucisse chinoise"
@@ -1599,7 +1672,7 @@ export const RECIPE_NAME_MAP = {
   "Boulgour"
  ],
  "Poivre 4 épices": [
-  "Poivre"
+  "Poivre 4 épices"
  ],
  "Bâtons de cannelle": [
   "Cannelle"
@@ -1608,7 +1681,7 @@ export const RECIPE_NAME_MAP = {
   "Pignon de pin"
  ],
  "Amandes effilées": [
-  "Amande"
+  "Amandes effilées"
  ],
  "Pommes de terre": [
   "Pomme de terre"
@@ -1632,13 +1705,13 @@ export const RECIPE_NAME_MAP = {
   "Oignon nouveau"
  ],
  "sauce Yakitori": [
-  "Sauce teriyaki"
+  "Sauce yakitori"
  ],
  "cubes de bouillon de poule": [
   "Bouillon de volaille"
  ],
  "fécule de pomme de terre": [
-  "Fécule"
+  "Fécule de pomme de terre"
  ],
  "porc haché": [
   "Porc haché"
@@ -1650,7 +1723,7 @@ export const RECIPE_NAME_MAP = {
   "Ciboule"
  ],
  "huile végétale de colza": [
-  "Huile"
+  "Huile de colza"
  ],
  "sauce soja classique": [
   "Sauce soja"
@@ -1680,7 +1753,7 @@ export const RECIPE_NAME_MAP = {
   "Jambon"
  ],
  "Moutarde à l'ancienne": [
-  "Moutarde"
+  "Moutarde à l'ancienne"
  ],
  "Nems": [
   "Nem"
@@ -1695,7 +1768,7 @@ export const RECIPE_NAME_MAP = {
   "Ail"
  ],
  "Vermicelles de riz": [
-  "Nouilles de riz"
+  "Vermicelles de riz"
  ],
  "Batavia": [
   "Salade verte"
@@ -1713,10 +1786,10 @@ export const RECIPE_NAME_MAP = {
   "Pomme de terre"
  ],
  "pâtes à la semoule de riz": [
-  "Pâtes"
+  "Pâtes de riz"
  ],
  "escalopes de poulet coupées en tranches fines": [
-  "Blanc de poulet"
+  "Escalope de poulet"
  ],
  "œufs battus": [
   "Œuf"
@@ -1725,13 +1798,13 @@ export const RECIPE_NAME_MAP = {
   "Ail"
  ],
  "vinaigre blanc": [
-  "Vinaigre"
+  "Vinaigre blanc"
  ],
  "nuoc mâm": [
   "Nuoc-mâm"
  ],
  "sucre roux": [
-  "Sucre"
+  "Cassonade"
  ],
  "piment rouge en pâte ou harissa": [
   "Harissa"
@@ -1752,7 +1825,7 @@ export const RECIPE_NAME_MAP = {
   "Poivron"
  ],
  "Selles d'agneau ou morceaux tendres désossés": [
-  "Agneau"
+  "Selle d'agneau"
  ],
  "Olives vertes": [
   "Olive"
@@ -1763,7 +1836,7 @@ export const RECIPE_NAME_MAP = {
  "Épices (muscade, gingembre, coriandre, cannelle...)": [
   "Muscade",
   "Gingembre moulu",
-  "Coriandre en poudre",
+  "Coriandre",
   "Cannelle"
  ],
  "Safran jaune": [
@@ -1798,7 +1871,7 @@ export const RECIPE_NAME_MAP = {
   "Bœuf"
  ],
  "Cassonade": [
-  "Sucre"
+  "Cassonade"
  ],
  "Lard fumé entier": [
   "Lard fumé"
@@ -1834,7 +1907,7 @@ export const RECIPE_NAME_MAP = {
   "Chou blanc"
  ],
  "vermicelles": [
-  "Nouilles"
+  "Vermicelles"
  ],
  "courge spaghetti": [
   "Courge spaghetti"
@@ -1867,34 +1940,34 @@ export const RECIPE_NAME_MAP = {
   "Lardons"
  ],
  "Farine de sarrasin": [
-  "Farine"
+  "Farine de sarrasin"
  ],
  "Gros sel": [
-  "Sel"
+  "Gros sel"
  ],
  "Eau froide": [
   "Eau"
  ],
  "échine de porc": [
-  "Porc"
+  "Échine de porc"
  ],
  "sucre en morceaux": [
-  "Sucre"
+  "Sucre en morceaux"
  ],
  "maïzena": [
-  "Fécule"
+  "Maïzena"
  ],
  "jus d'orange": [
   "Jus d'orange"
  ],
  "huile d'arachide": [
-  "Huile"
+  "Huile d'arachide"
  ],
  "Feuilles de chou": [
   "Chou"
  ],
  "Ciboulette chinoise": [
-  "Ciboulette"
+  "Ciboulette chinoise"
  ],
  "Feuillets à raviolis chinois": [
   "Feuilles de raviolis"
@@ -1903,14 +1976,243 @@ export const RECIPE_NAME_MAP = {
   "Porc haché"
  ],
  "Saucisses fumées": [
-  "Saucisse"
+  "Saucisse fumée"
  ],
  "Piment oiseau": [
-  "Piment"
+  "Piment oiseau"
  ],
  "Persil plat": [
-  "Persil"
+  "Persil plat"
  ]
 };
 
 export const CONVERSIONS = { kg: ['g', 1000], l: ['ml', 1000], cl: ['ml', 10], dl: ['ml', 100] };
+
+/** Reconnus pour les recettes existantes, jamais suggérés dans un champ ingrédient. */
+export const HIDDEN_INGREDIENTS = ["Béchamel","Nem","Tortelloni ricotta-épinards","Beurre blanc"];
+
+/** Famille -> variétés. Taper le nom de la famille les propose ; le filtre de recettes les inclut. */
+export const FAMILIES = {
+ "Pâtes": [
+  "Penne",
+  "Spaghetti",
+  "Rigatoni",
+  "Linguine",
+  "Tagliatelle",
+  "Fusilli",
+  "Farfalle",
+  "Casarecce",
+  "Conchiglie",
+  "Macaroni",
+  "Coquillette",
+  "Torsade",
+  "Pâtes de riz"
+ ],
+ "Riz": [
+  "Riz basmati",
+  "Riz jasmin",
+  "Riz long grain",
+  "Riz à risotto",
+  "Riz rond"
+ ],
+ "Semoule": [
+  "Semoule complète",
+  "Couscous perlé"
+ ],
+ "Nouilles": [
+  "Nouilles chinoises",
+  "Nouilles complètes",
+  "Nouilles de blé",
+  "Nouilles de riz",
+  "Nouilles udon",
+  "Nouilles plates de riz",
+  "Vermicelles",
+  "Vermicelles de riz"
+ ],
+ "Nouilles de riz": [
+  "Vermicelles de riz",
+  "Nouilles plates de riz"
+ ],
+ "Tomate": [
+  "Tomate cerise",
+  "Tomate roma",
+  "Tomates en cubes (conserve)",
+  "Tomates concassées",
+  "Tomates pelées"
+ ],
+ "Passata": [
+  "Tomates concassées"
+ ],
+ "Huile": [
+  "Huile d'olive",
+  "Huile de tournesol",
+  "Huile de sésame",
+  "Huile d'arachide",
+  "Huile de colza",
+  "Huile de coco"
+ ],
+ "Sucre": [
+  "Cassonade",
+  "Sucre en morceaux",
+  "Sucre vanillé"
+ ],
+ "Farine": [
+  "Farine de sarrasin"
+ ],
+ "Fécule": [
+  "Maïzena",
+  "Fécule de pomme de terre"
+ ],
+ "Chapelure": [
+  "Panko"
+ ],
+ "Poivre": [
+  "Poivre 4 épices"
+ ],
+ "Sel": [
+  "Gros sel"
+ ],
+ "Curry": [
+  "Curry vert",
+  "Curry jaune"
+ ],
+ "Coriandre": [
+  "Graines de coriandre"
+ ],
+ "Beurre": [
+  "Beurre allégé",
+  "Matière grasse"
+ ],
+ "Fromage": [
+  "Fromage râpé",
+  "Fromage frais",
+  "Fromage blanc",
+  "Fromage à la grecque",
+  "Grana Padano",
+  "Fromage de chèvre",
+  "Fromage bleu",
+  "Fromage à tartiner"
+ ],
+ "Fromage de chèvre": [
+  "Chèvre frais",
+  "Bûche de chèvre",
+  "Bouchées de chèvre au miel"
+ ],
+ "Piment": [
+  "Piment rouge",
+  "Piment vert",
+  "Piment oiseau",
+  "Jalapeño",
+  "Purée de piment"
+ ],
+ "Gingembre": [
+  "Purée de gingembre"
+ ],
+ "Persil": [
+  "Persil plat",
+  "Persil frisé"
+ ],
+ "Champignon": [
+  "Champignon de Paris",
+  "Champignon parfumé",
+  "Champignon portobello",
+  "Champignons en boîte"
+ ],
+ "Poivron": [
+  "Poivron rouge",
+  "Poivron pointu"
+ ],
+ "Clémentine": [
+  "Mandarine"
+ ],
+ "Pomme de terre": [
+  "Pommes de terre grenailles"
+ ],
+ "Agneau": [
+  "Gigot d'agneau",
+  "Selle d'agneau"
+ ],
+ "Porc": [
+  "Poitrine de porc",
+  "Échine de porc"
+ ],
+ "Bœuf": [
+  "Paleron"
+ ],
+ "Jambon": [
+  "Jambon fumé"
+ ],
+ "Saucisse": [
+  "Saucisse fumée",
+  "Chair à saucisse"
+ ],
+ "Sanglier": [
+  "Burger de sanglier"
+ ],
+ "Cerf haché": [
+  "Boulettes de cerf"
+ ],
+ "Vinaigre": [
+  "Vinaigre de vin",
+  "Vinaigre balsamique",
+  "Vinaigre de cidre",
+  "Vinaigre de riz",
+  "Vinaigre blanc"
+ ],
+ "Vinaigre balsamique": [
+  "Vinaigre balsamique blanc"
+ ],
+ "Sauce soja": [
+  "Sauce soja sucrée"
+ ],
+ "Sauce teriyaki": [
+  "Sauce yakitori"
+ ],
+ "Sauce de poisson": [
+  "Sauce de poisson vegan"
+ ],
+ "Sauce tomate": [
+  "Coulis de tomate"
+ ],
+ "Mayonnaise": [
+  "Mayonnaise végétale",
+  "Mayonnaise au citron et poivre noir"
+ ],
+ "Moutarde": [
+  "Moutarde à l'ancienne"
+ ],
+ "Blanc de poulet": [
+  "Aiguillettes de poulet",
+  "Escalope de poulet",
+  "Gyros de poulet",
+  "Poulet kebab"
+ ],
+ "Couscous": [
+  "Couscous perlé"
+ ],
+ "Lait de coco": [
+  "Crème de coco"
+ ],
+ "Ciboulette": [
+  "Ciboulette chinoise",
+  "Ciboulette thaï"
+ ],
+ "Carotte": [
+  "Carotte jaune"
+ ],
+ "Brocoli": [
+  "Brocoli bimi"
+ ],
+ "Céleri": [
+  "Céleri-branche"
+ ],
+ "Épinards": [
+  "Épinards surgelés"
+ ],
+ "Haricots verts": [
+  "Haricots plats"
+ ],
+ "Amande": [
+  "Amandes effilées"
+ ]
+};

@@ -10,10 +10,13 @@
  *   unknown    : inconnu, à proposer à l'ajout
  */
 import Fuse from 'fuse.js';
-import { INGREDIENTS, TYPE_RAYON, TEMPLATE_TYPES, RECIPE_NAME_MAP, CONVERSIONS } from './ingredients-data.js';
+import { INGREDIENTS, TYPE_RAYON, TEMPLATE_TYPES, RECIPE_NAME_MAP, CONVERSIONS, FAMILIES, HIDDEN_INGREDIENTS } from './ingredients-data.js';
 
+const HIDDEN = new Set(HIDDEN_INGREDIENTS); // reconnus, jamais proposés
+const visible = (names) => names.filter((n) => !HIDDEN.has(n));
 const strip = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const NOISE = new Set(['frais', 'fraiche', 'fraiches', 'hache', 'hachee', 'haches', 'hachees', 'emince', 'eminces', 'coupe', 'coupes', 'rape', 'rapee', 'bio', 'de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'au', 'aux', 'en', 'et', 'a', 'un', 'une']);
+const DRIED = /\b(seche|sechee|seches|sechees|moulu|moulue|en poudre|semoule)\b/;
 const KEEP_S = new Set(['pois', 'riz', 'radis', 'mais', 'anis', 'ananas', 'cassis', 'bras', 'ras', 'couscous', 'mesclun', 'brocolis']);
 
 export function normText(s) {
@@ -105,9 +108,9 @@ function _resolve(input) {
   cands.sort((a, b) => a[0] - b[0]);
   const names = [...new Set(cands.map((c) => c[1]))];
   if (names.length === 1 || (cands.length && cands[0][0] < (cands[1]?.[0] ?? 9))) {
-    return { status: 'corrected', ingredient: cands[0][1], suggestions: names.slice(0, 3) };
+    return { status: 'corrected', ingredient: cands[0][1], suggestions: visible(names).slice(0, 3) };
   }
-  if (names.length > 1) return { status: 'ambiguous', suggestions: names.slice(0, 4) };
+  if (names.length > 1) return { status: 'ambiguous', suggestions: visible(names).slice(0, 4) };
   // variante : on retire les derniers mots (« tomates cerises » -> Tomate)
   const toks = k.split(' ').map(singular);
   for (let i = toks.length - 1; i >= 1; i--) {
@@ -116,15 +119,30 @@ function _resolve(input) {
     if (e) return { status: 'variant', ingredient: e.name, note: toks.slice(i).join(' ') };
   }
   const fz = fuse.search(k, { limit: 3 });
-  if (fz.length && fz[0].score < 0.3) return { status: 'ambiguous', suggestions: fz.map((r) => r.item.name) };
+  if (fz.length && fz[0].score < 0.3) return { status: 'ambiguous', suggestions: visible(fz.map((r) => r.item.name)) };
   return { status: 'unknown' };
 }
 
-/** Suggestions pendant la frappe (préfixe, début de mot, phonétique, puis Fuse). */
+/** Variétés à proposer quand la saisie est le nom d'une famille (« pâte » -> Pâtes, Penne, Spaghetti…). */
+function familyOf(k) {
+  const names = [];
+  for (const [head, members] of Object.entries(FAMILIES)) {
+    const n = normText(head);
+    if (k !== n && !(k.length >= Math.max(3, n.length - 1) && n.startsWith(k))) continue;
+    for (const m of [head, ...members]) if (getIngredient(m) && !names.includes(m)) names.push(m);
+  }
+  return names;
+}
+/** Suggestions pendant la frappe (préfixe, début de mot, phonétique, puis Fuse).
+ *  Une famille est toujours proposée en entier : la liste peut alors dépasser `limit`. */
 export function suggestIngredients(prefix, limit = 8) {
   const k = normText(prefix);
   if (!k) return [];
-  return rankSuggestions(k, foldKey(prefix), limit);
+  const family = familyOf(k);
+  const ranked = rankSuggestions(k, foldKey(prefix), limit);
+  if (!family.length) return ranked;
+  const others = ranked.filter((n) => !family.includes(n));
+  return family.concat(others.slice(0, Math.max(4, limit - family.length)));
 }
 function rankSuggestions(k, f, limit) {
   const out = [];
@@ -137,12 +155,12 @@ function rankSuggestions(k, f, limit) {
       else if (n.split(' ').some((w) => w.startsWith(k))) best = Math.min(best, 1);
       else if (foldKey(l).startsWith(f)) best = Math.min(best, 2);
     }
-    if (best < 9) out.push([best, name]);
+    if (best < 9 && !HIDDEN.has(name)) out.push([best, name]);
   }
   out.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length);
   let names = out.slice(0, limit).map((o) => o[1]);
   if (names.length < limit && k.length >= 3) {
-    const extra = I().fuse.search(k, { limit }).map((r) => r.item.name).filter((n) => !names.includes(n));
+    const extra = visible(I().fuse.search(k, { limit: limit + HIDDEN.size }).map((r) => r.item.name)).filter((n) => !names.includes(n));
     names = names.concat(extra).slice(0, limit);
   }
   return names;
@@ -155,6 +173,8 @@ export const ingredientRayon = (name) => getIngredient(name)?.rayon ?? null;
 export function rayonOf(input) {
   const r = resolveIngredient(input);
   if (!r.ingredient || r.status === 'ambiguous') return null;
+  // une seule fiche par herbe : la formulation dit si on l'achète sèche (épicerie) ou fraîche
+  if (ingredientType(r.ingredient) === 'aromate' && DRIED.test(normText(input))) return TYPE_RAYON.epice;
   return ingredientRayon(r.ingredient);
 }
 export const isStaple = (name) => !!getIngredient(name)?.staple;
@@ -212,7 +232,10 @@ export function recipeIngredientCanons(rawName) {
 }
 /** Une recette contient-elle cet ingrédient (nom canonique) ? Pour un chip hors référentiel : recherche par texte. */
 export function recipeHasIngredient(recipeIngredients, chip) {
-  if (getIngredient(chip)) return recipeIngredients.some((i) => recipeIngredientCanons(i.name).includes(chip));
+  if (getIngredient(chip)) {
+    const wanted = new Set([chip, ...(FAMILIES[chip] || [])]); // « Pâtes » trouve aussi les penne
+    return recipeIngredients.some((i) => recipeIngredientCanons(i.name).some((c) => wanted.has(c)));
+  }
   const q = normText(chip);
   return !!q && recipeIngredients.some((i) => normText(i.name).includes(q));
 }

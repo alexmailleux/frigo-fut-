@@ -110,10 +110,15 @@
 
         <!-- Deux barres distinctes : nom de recette / ingrédient -->
         <div class="search-row">
-          <input class="input" v-model="recipeSearchQuery" placeholder="🔍 Nom de recette" autocomplete="off" />
-          <div class="dropdown-wrap" style="flex:1;margin-bottom:0;z-index:30;">
+          <div class="dropdown-wrap search-cell">
+            <input class="input" v-model="recipeSearchQuery" @focus="recipeNameFocused=true" @blur="onRecipeNameBlur" placeholder="🔍 Nom de recette" autocomplete="off" />
+            <div v-if="recipeNameFocused && recipeNameSuggestions.length" class="dropdown-panel">
+              <div v-for="t in recipeNameSuggestions" :key="t" class="dropdown-option" @mousedown.prevent="selectRecipeName(t)">🔎 {{ t }}</div>
+            </div>
+          </div>
+          <div class="dropdown-wrap search-cell">
             <input class="input" v-model="ingredientInput" @keyup.enter="addIngredientFilter" @focus="onIngredientFocus" @blur="onIngredientBlur" placeholder="🥕 Ingrédient" autocomplete="off" />
-            <div v-if="ingredientInputFocused && ingredientSuggestions.length" class="dropdown-panel" style="z-index:50;">
+            <div v-if="ingredientInputFocused && ingredientSuggestions.length" class="dropdown-panel">
               <div v-for="s in ingredientSuggestions" :key="s" class="dropdown-option" @mousedown.prevent="selectIngredientSuggestion(s)">
                 🔎 {{ s }}
               </div>
@@ -130,7 +135,7 @@
         <div class="filter-chips">
           <div class="chip" :class="{active: showOnlyMine}" @click="showOnlyMine=!showOnlyMine">👩‍🍳 Mes recettes</div>
           <div class="chip" :class="{active: showFridgeOnly}" @click="toggleFridgeOnly">🧊 Frigo</div>
-          <div class="chip chip-action" @click="openAddRecipe">➕ Ajouter une recette</div>
+          <div class="chip chip-action" @click="openAddRecipe">➕ Ajouter</div>
         </div>
 
         <div class="filter-actions-row mt-8">

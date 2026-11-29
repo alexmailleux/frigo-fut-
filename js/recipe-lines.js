@@ -1,0 +1,86 @@
+/**
+ * recipe-lines.js — v0.5.3 (étape C)
+ * Les lignes de recettes passent ici avant d'alimenter les courses, le Frigo et « Cuisiné » :
+ * un seul nom par ingrédient, et une seule liste de basiques (celle du référentiel).
+ * Les fichiers gelés ne sont pas modifiés : le libellé d'origine est gardé dans `label`.
+ * Logique pure, testable avec Node (scripts/test-etape-c.mjs).
+ */
+import { normalizeKey, scaledQty } from './utils.js';
+import { canonicalName, recipeIngredientCanons, isKnownRecipeName, resolveIngredient, isStaple, normText } from './ingredients-ref.js';
+
+/** Nom utilisé hors de la fiche recette. Une ligne composée (« Sel et poivre ») reste telle quelle. */
+export function lineName(label) {
+  const text = String(label ?? '').trim();
+  if (!isKnownRecipeName(text)) return canonicalName(text);
+  const canons = recipeIngredientCanons(text);
+  return canons.length === 1 ? canons[0] : text;
+}
+
+/** Copie de la recette : `name` unifié, `label` = texte d'origine. */
+export function normalizeRecipe(recipe) {
+  return {
+    ...recipe,
+    ingredients: (recipe.ingredients || []).map((i) => {
+      const label = i.label || i.name;
+      return { ...i, label, name: lineName(label) };
+    })
+  };
+}
+
+// Une seule fiche par herbe : c'est la ligne (formulation, unité) qui dit si on l'a au placard.
+const HERBS = new Set(['Coriandre', 'Persil', 'Origan', 'Romarin', 'Thym']);
+
+function herbIsBasic(label, unit) {
+  const text = normText(label);
+  if (/\b(seche|sechee|seches|sechees|moulu|moulue|moulus|moulues|en poudre|epices)\b/.test(text)) return true;
+  if (/\b(frais|fraiche|fraiches|feuille|feuilles)\b/.test(text)) return false;
+  return unit === 'cc' || unit === 'pincée';
+}
+
+function componentsOf(label) {
+  if (isKnownRecipeName(label)) return recipeIngredientCanons(label);
+  // saisie libre : on n'accepte que le sûr, dans le doute l'ingrédient reste à acheter
+  const r = resolveIngredient(label);
+  if (r.status === 'exact' || r.status === 'corrected') return [r.ingredient];
+  return /^eau /.test(normText(label)) ? ['Eau'] : [];
+}
+
+/**
+ * LA liste des basiques. `label` : texte d'origine de la ligne, `unit` : son unité.
+ * Une ligne composée n'est basique que si tous ses ingrédients le sont.
+ */
+export function isBasicLine(label, unit) {
+  const parts = componentsOf(String(label ?? '').trim());
+  return parts.length > 0 && parts.every((n) => (HERBS.has(n) ? herbIsBasic(label, unit) : isStaple(n)));
+}
+
+/**
+ * Besoins de la semaine à partir de recettes normalisées. Une même clé peut sortir deux fois
+ * (basique et à acheter : coriandre en poudre et coriandre fraîche) sans mélanger les quantités.
+ */
+export function aggregateRecipeLines(selections) {
+  const map = new Map();
+  for (const { recipe, servings } of selections) {
+    for (const ing of recipe.ingredients) {
+      const key = normalizeKey(ing.name, ing.unit);
+      const basic = isBasicLine(ing.label || ing.name, ing.unit);
+      const bucket = key + (basic ? '#basique' : '');
+      if (!map.has(bucket)) {
+        map.set(bucket, { key, name: ing.name, unit: ing.unit, totalQty: 0, isAuGout: ing.unit === 'au-gout', isStaple: basic, sources: [] });
+      }
+      const need = map.get(bucket);
+      const qty = scaledQty(ing, servings, recipe.baseServings);
+      if (qty !== null) need.totalQty += qty;
+      if (!need.sources.some((s) => s.recipeId === recipe.id)) need.sources.push({ recipeId: recipe.id, recipeTitle: recipe.title });
+    }
+  }
+  return [...map.values()];
+}
+
+const words = (s) => ' ' + normText(s).split(' ').map((w) => (w.length > 3 ? w.replace(/[sx]$/, '') : w)).join(' ') + ' ';
+
+/** Deux noms se recoupent-ils par mots entiers ? (« Ail » ne doit pas trouver « volaille ») */
+export function namesOverlap(a, b) {
+  const x = words(a), y = words(b);
+  return x.includes(y) || y.includes(x);
+}

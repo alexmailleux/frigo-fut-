@@ -237,7 +237,7 @@ export function recipeHasIngredient(recipeIngredients, chip) {
     return recipeIngredients.some((i) => recipeIngredientCanons(i.name).some((c) => wanted.has(c)));
   }
   const q = normText(chip);
-  return !!q && recipeIngredients.some((i) => normText(i.name).includes(q));
+  return !!q && recipeIngredients.some((i) => normText(i.label || i.name).includes(q));
 }
 
 /** Les 5 rayons proposés pour classer un nouvel ingrédient. */

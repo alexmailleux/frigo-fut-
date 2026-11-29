@@ -90,7 +90,7 @@ for (const n of ['Coriandre', 'Persil', 'Origan']) get(n)[3] = ['bouquet', 'g', 
 get('Romarin')[3] = ['branche', 'bouquet', 'cc'];
 
 // 3. Basiques : uniquement la liste validée (+ variétés qui héritent de leur origine)
-const YES = new Set(['Sucre vanillé','Beurre','Ail en poudre','Bouillon de bœuf','Bouillon de légumes','Bouillon de poisson','Cannelle','Cardamome','Clou de girofle','Cumin','Curcuma','Curry','Eau','Farine','Fécule','Gingembre moulu','Herbes de Provence','Huile',"Huile d'olive",'Huile de colza','Laurier','Levure','Levure chimique','Miel','Muscade','Mélange 5 épices','Paprika',"Piment d'Espelette",'Piment de Cayenne','Piment en poudre','Poivre','Ras el hanout','Sauce soja','Sel','Sucre','Vinaigre','Vinaigre balsamique','Vinaigre de vin',
+const YES = new Set(['Sucre vanillé','Beurre','Ail en poudre','Bouillon de bœuf','Bouillon de légumes','Bouillon de poisson','Bouillon de volaille','Cannelle','Cardamome','Clou de girofle','Cumin','Curcuma','Curry','Eau','Farine','Fécule','Gingembre moulu','Herbes de Provence','Huile',"Huile d'olive",'Huile de colza','Laurier','Levure','Levure chimique','Miel','Muscade','Mélange 5 épices','Paprika',"Piment d'Espelette",'Piment de Cayenne','Piment en poudre','Poivre','Ras el hanout','Sauce soja','Sel','Sucre','Vinaigre','Vinaigre balsamique','Vinaigre de vin',
   'Huile de sésame','Huile de tournesol',"Huile d'arachide",'Sucre en morceaux','Farine de sarrasin','Maïzena','Fécule de pomme de terre','Poivre 4 épices','Gros sel','Curry vert','Curry jaune','Graines de coriandre','Matière grasse','Beurre allégé','Vinaigre blanc','Vinaigre balsamique blanc']);
 for (const n of YES) get(n);
 for (const e of list) e[2] = YES.has(e[0]) ? 1 : 0;

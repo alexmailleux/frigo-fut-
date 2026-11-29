@@ -18,7 +18,8 @@
  *    shoppingListRaw, comme pour les recettes)
  */
 
-import { normalizeKey, isStapleIngredient, formatQty, categorizeIngredient } from './utils.js';
+import { normalizeKey, formatQty, categorizeIngredient } from './utils.js';
+import { isBasicLine } from './recipe-lines.js';
 import { resolveIngredient, getIngredient, templateAcceptsType, canonicalName, unitOptionsFor, defaultUnitFor } from './ingredients-ref.js';
 
 export const MAX_IDEAS = 5;
@@ -175,7 +176,7 @@ export const ideasMethods = {
     const name = await this.ensureKnownIngredient(this.extraName);
     if (!name) return;
     const unit = unitOptionsFor(name).includes(this.extraUnit) ? this.extraUnit : (defaultUnitFor(name) || this.extraUnit);
-    if (isStapleIngredient({ name, unit, qty, staple: false })) {
+    if (isBasicLine(name, unit)) {
       this.showToast("Les basiques (sel, huile…) sont déjà considérés comme présents");
       return;
     }

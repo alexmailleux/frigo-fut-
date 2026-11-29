@@ -144,17 +144,20 @@
             <span class="caret">{{ filtersOpen ? '▴' : '▾' }}</span>
           </button>
           <div class="dropdown-wrap" style="flex:1;" :style="{zIndex: openDropdown==='sort' ? 60 : 36}">
-            <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('sort')" :disabled="showFridgeOnly">
-              ⇅ Trier : {{ showFridgeOnly ? 'Plus d\'ingrédients du Frigo' : ({name:'Nom', duration:'Durée', difficulty:'Difficulté'}[sortBy] || 'Défaut') }}
+            <button class="filter-toggle-btn sort-btn" style="width:100%;" @click="toggleDropdown('sort')">
+              ⇅ {{ ({name:'Nom', duration:'Durée', difficulty:'Difficulté'}[sortBy] || 'Par défaut') }}
               <span class="caret">▾</span>
             </button>
             <div v-if="openDropdown==='sort'" class="dropdown-panel">
               <div class="dropdown-option" @click="setSortBy(null)">Par défaut</div>
-              <div class="dropdown-option" @click="setSortBy('name')">Nom (A → Z)</div>
-              <div class="dropdown-option" @click="setSortBy('duration')">Durée (croissant)</div>
-              <div class="dropdown-option" @click="setSortBy('difficulty')">Difficulté (facile → difficile)</div>
+              <div class="dropdown-option" @click="setSortBy('name')">Nom</div>
+              <div class="dropdown-option" @click="setSortBy('duration')">Durée</div>
+              <div class="dropdown-option" @click="setSortBy('difficulty')">Difficulté</div>
             </div>
           </div>
+          <button class="filter-toggle-btn sort-dir-btn" @click="toggleSortDir"
+            :title="sortDir==='asc' ? 'Sens croissant' : 'Sens décroissant'"
+            :aria-label="sortDir==='asc' ? 'Sens croissant, toucher pour inverser' : 'Sens décroissant, toucher pour inverser'">{{ sortDir==='asc' ? '↑' : '↓' }}</button>
         </div>
         <div v-if="openDropdown" class="dropdown-scrim" @click="closeDropdown"></div>
 

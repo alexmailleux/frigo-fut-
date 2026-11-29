@@ -10,7 +10,7 @@ import {
   DISCRETE_UNITS,
 } from './utils.js';
 import { createStore } from './store.js';
-import { rayonOf } from './ingredients-ref.js';
+import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient } from './ingredients-ref.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -108,7 +108,10 @@ const app = Vue.createApp({
       fridgeEditForm: { name: "", qty: "", unit: "" },
       newFridgeItemName: "",
       newFridgeItemQty: "",
-      newFridgeItemUnit: "",
+      newFridgeItemUnit: "g",
+      fridgeNameFocused: false,
+      extraNameFocused: false,
+      newItemFocused: false,
 
       // add/import recipe modal
       recipeFormModalOpen: false,
@@ -628,18 +631,48 @@ const app = Vue.createApp({
         this.showToast("Article du Frigo mis à jour 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
+    // ---- autocomplétion unifiée (référentiel d'ingrédients) ----
+    refSuggestions(text) {
+      const q = (text || "").trim();
+      return q ? suggestIngredients(q, 6) : [];
+    },
+    refUnits(name, current) { return unitOptionsFor(name, current || ""); },
+    refIsNew(name) { return !!(name || "").trim() && isNewIngredient(name); },
+    onFridgeNameInput() {
+      const u = defaultUnitFor(this.newFridgeItemName);
+      const opts = unitOptionsFor(this.newFridgeItemName);
+      if (u) this.newFridgeItemUnit = u;
+      else if (!opts.includes(this.newFridgeItemUnit)) this.newFridgeItemUnit = opts[0];
+    },
+    pickFridgeName(name) {
+      this.newFridgeItemName = name;
+      this.newFridgeItemUnit = defaultUnitFor(name) || unitOptionsFor(name)[0];
+      this.fridgeNameFocused = false;
+    },
+    onExtraNameInput() {
+      const opts = unitOptionsFor(this.extraName);
+      const u = defaultUnitFor(this.extraName);
+      if (u) this.extraUnit = u;
+      else if (!opts.includes(this.extraUnit)) this.extraUnit = opts[0];
+    },
+    pickExtraName(name) {
+      this.extraName = name;
+      this.extraUnit = defaultUnitFor(name) || unitOptionsFor(name)[0];
+      this.extraNameFocused = false;
+    },
+    pickShoppingName(name) { this.newItemName = name; this.newItemFocused = false; },
     // ---- ajout manuel d'un article directement dans le Frigo ----
     async addFridgeItemManual() {
-      const name = this.newFridgeItemName.trim();
+      const name = canonicalName(this.newFridgeItemName);
       if (!name) return;
       const qty = this.newFridgeItemQty === "" ? 0 : Number(this.newFridgeItemQty);
       if (!(qty >= 0)) { this.showToast("Indique une quantité valide"); return; }
       try {
-        const unit = this.newFridgeItemUnit.trim();
+        const unit = (this.newFridgeItemUnit || defaultUnitFor(name) || "").trim();
         const key = normalizeKey(name, unit);
         await this.store.addToFridge(key, name, unit, qty);
         await this.refreshFridge();
-        this.newFridgeItemName = ""; this.newFridgeItemQty = ""; this.newFridgeItemUnit = "";
+        this.newFridgeItemName = ""; this.newFridgeItemQty = ""; this.newFridgeItemUnit = "g";
         this.showToast(`${name} ajouté au Frigo 🧊`);
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
@@ -928,7 +961,7 @@ const app = Vue.createApp({
       await this.refreshOverrides();
     },
     async addManualItem() {
-      const name = this.newItemName.trim();
+      const name = canonicalName(this.newItemName);
       if (!name) return;
       try {
         const item = { id: "manual-" + uid(), name, qty: null, unit: "" };
@@ -1012,19 +1045,26 @@ const app = Vue.createApp({
     ingredientRowSuggestions(text) {
       const q = (text || "").trim().toLowerCase();
       if (!q) return [];
-      return this.allIngredientNames.filter(n => n.toLowerCase().includes(q)).slice(0, 6);
+      return suggestIngredients(q, 6);
     },
     selectIngredientRowSuggestion(i, name) {
       this.recipeForm.ingredients[i].name = name;
-      // Pré-remplit l'unité si cet ingrédient est déjà connu dans la bibliothèque.
-      for (const r of this.allRecipes) {
-        const match = r.ingredients.find(ing => ing.name === name);
-        if (match) { this.recipeForm.ingredients[i].unit = match.unit; break; }
-      }
+      // Unité limitée à celles du référentiel, la première est pré-remplie.
+      this.recipeForm.ingredients[i].unit = defaultUnitFor(name) || this.recipeForm.ingredients[i].unit;
       this.activeIngredientRowIndex = null;
     },
     onIngredientRowFocus(i) { this.activeIngredientRowIndex = i; },
-    onIngredientRowBlur() { setTimeout(() => { this.activeIngredientRowIndex = null; }, 150); },
+    onIngredientRowBlur(i) {
+      // Corrige la faute de frappe au départ du champ (carote -> Carotte) et cale l'unité si besoin.
+      const row = this.recipeForm && this.recipeForm.ingredients[i];
+      if (row && row.name.trim()) {
+        const c = canonicalName(row.name);
+        if (c !== row.name.trim()) row.name = c;
+        const opts = unitOptionsFor(row.name);
+        if (!opts.includes(row.unit) && row.unit !== "au-gout") row.unit = defaultUnitFor(row.name) || row.unit;
+      }
+      setTimeout(() => { this.activeIngredientRowIndex = null; }, 150);
+    },
     addRecipeFormTag() {
       const v = this.recipeTagInput.trim();
       if (!v) return;

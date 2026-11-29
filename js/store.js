@@ -198,8 +198,7 @@ const LocalStore = {
     delete map[oldKey];
     const existing = map[newKey];
     const finalQty = Math.round(((existing ? existing.qty : 0) + (qty || 0)) * 100) / 100;
-    if (finalQty <= 0) delete map[newKey];
-    else map[newKey] = { key: newKey, name, unit, qty: finalQty };
+    map[newKey] = { key: newKey, name, unit, qty: finalQty };
     lsSet(LS_KEYS.fridge, map);
     return map;
   },
@@ -582,15 +581,14 @@ function makeSupaStore(client) {
       const current = await this.getFridgeItems();
       const existing = current[newKey];
       const finalQty = Math.round(((existing ? existing.qty : 0) + (qty || 0)) * 100) / 100;
-      await client.from("fridge_items").delete().eq("family_id", currentFamilyId).eq("item_key", oldKey);
-      if (finalQty <= 0) {
-        await client.from("fridge_items").delete().eq("family_id", currentFamilyId).eq("item_key", newKey);
-      } else {
-        const { error } = await client.from("fridge_items").upsert({
-          family_id: currentFamilyId, item_key: newKey, name, unit, qty: finalQty
-        }, { onConflict: "family_id,item_key" });
-        if (error) throw error;
-      }
+      // On écrit d'abord la nouvelle ligne : si l'écriture échoue, l'ancienne reste intacte.
+      const { error } = await client.from("fridge_items").upsert({
+        family_id: currentFamilyId, item_key: newKey, name, unit, qty: finalQty
+      }, { onConflict: "family_id,item_key" });
+      if (error) throw error;
+      const { error: delError } = await client.from("fridge_items").delete()
+        .eq("family_id", currentFamilyId).eq("item_key", oldKey);
+      if (delError) throw delError;
       return this.getFridgeItems();
     },
 

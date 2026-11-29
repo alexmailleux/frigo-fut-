@@ -19,7 +19,7 @@
  */
 
 import { normalizeKey, isStapleIngredient, formatQty, categorizeIngredient } from './utils.js';
-import { resolveIngredient, getIngredient, templateAcceptsType, canonicalName } from './ingredients-ref.js';
+import { resolveIngredient, getIngredient, templateAcceptsType, canonicalName, unitOptionsFor, defaultUnitFor } from './ingredients-ref.js';
 
 export const MAX_IDEAS = 5;
 
@@ -168,12 +168,13 @@ export const ideasMethods = {
     const diff = round2(want - (item.qty || 0));
     return diff > 0 ? diff : 0;
   },
-  addTemplateExtra() {
-    const name = canonicalName(this.extraName);
+  async addTemplateExtra() {
     const qty = Number(this.extraQty);
-    if (!name) { this.showToast("Indique le nom de l'ingrédient"); return; }
+    if (!this.extraName.trim()) { this.showToast("Indique le nom de l'ingrédient"); return; }
     if (!(qty > 0)) { this.showToast("Indique une quantité supérieure à 0"); return; }
-    const unit = this.extraUnit;
+    const name = await this.ensureKnownIngredient(this.extraName);
+    if (!name) return;
+    const unit = unitOptionsFor(name).includes(this.extraUnit) ? this.extraUnit : (defaultUnitFor(name) || this.extraUnit);
     if (isStapleIngredient({ name, unit, qty, staple: false })) {
       this.showToast("Les basiques (sel, huile…) sont déjà considérés comme présents");
       return;

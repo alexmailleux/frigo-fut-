@@ -28,7 +28,8 @@ const LS_KEYS = {
   recipeOverrides: "repas_local_recipe_overrides",
   quantityOverrides: "repas_local_quantity_overrides",
   favorites: "repas_local_favorites",
-  weekIdeas: "repas_local_week_ideas"
+  weekIdeas: "repas_local_week_ideas",
+  customIngredients: "repas_local_custom_ingredients"
 };
 
 function lsGet(key, fallback) {
@@ -137,6 +138,30 @@ const LocalStore = {
   // Stock réel du Frigo : map { [item_key]: {key, name, unit, qty} }.
   // addToFridge est cumulatif (additionne à l'existant), subtractFromFridge
   // supprime l'entrée si la quantité restante tombe à 0 ou moins.
+  // ---- ingrédients ajoutés par l'utilisateur (v0.5.2) : [{ id, name, rayon, units }] ----
+  async getCustomIngredients() {
+    return lsGet(LS_KEYS.customIngredients, []);
+  },
+  async addCustomIngredient(ing) {
+    const list = lsGet(LS_KEYS.customIngredients, []);
+    if (!list.some((x) => x.name.toLowerCase() === ing.name.toLowerCase())) {
+      list.push({ id: uid(), name: ing.name, rayon: ing.rayon, units: ing.units });
+      lsSet(LS_KEYS.customIngredients, list);
+    }
+    return list;
+  },
+  async updateCustomIngredient(id, data) {
+    const list = lsGet(LS_KEYS.customIngredients, []);
+    const it = list.find((x) => x.id === id);
+    if (it) { Object.assign(it, { name: data.name, rayon: data.rayon, units: data.units }); lsSet(LS_KEYS.customIngredients, list); }
+    return list;
+  },
+  async removeCustomIngredient(id) {
+    const list = lsGet(LS_KEYS.customIngredients, []).filter((x) => x.id !== id);
+    lsSet(LS_KEYS.customIngredients, list);
+    return list;
+  },
+
   async getFridgeItems() {
     return lsGet(LS_KEYS.fridge, {});
   },
@@ -475,6 +500,34 @@ function makeSupaStore(client) {
     // Stock réel du Frigo, calqué sur le pattern de quantity_overrides.
     // addToFridge est cumulatif ; subtractFromFridge supprime la ligne si
     // la quantité restante tombe à 0 ou moins.
+    // ---- ingrédients ajoutés par l'utilisateur (v0.5.2), partagés par la famille ----
+    async getCustomIngredients() {
+      if (!currentFamilyId) return [];
+      const { data, error } = await client.from("custom_ingredients").select("*").eq("family_id", currentFamilyId).order("name");
+      if (error) return [];
+      return data.map((r) => ({ id: r.id, name: r.name, rayon: r.rayon, units: r.units || [] }));
+    },
+    async addCustomIngredient(ing) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { error } = await client.from("custom_ingredients").upsert(
+        { family_id: currentFamilyId, name: ing.name, rayon: ing.rayon, units: ing.units },
+        { onConflict: "family_id,name", ignoreDuplicates: true });
+      if (error) throw error;
+      return this.getCustomIngredients();
+    },
+    async updateCustomIngredient(id, data) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { error } = await client.from("custom_ingredients")
+        .update({ name: data.name, rayon: data.rayon, units: data.units }).eq("id", id).eq("family_id", currentFamilyId);
+      if (error) throw error;
+      return this.getCustomIngredients();
+    },
+    async removeCustomIngredient(id) {
+      if (!currentFamilyId) return [];
+      await client.from("custom_ingredients").delete().eq("id", id).eq("family_id", currentFamilyId);
+      return this.getCustomIngredients();
+    },
+
     async getFridgeItems() {
       if (!currentFamilyId) return {};
       const { data, error } = await client.from("fridge_items").select("*").eq("family_id", currentFamilyId);
@@ -671,6 +724,7 @@ function makeSupaStore(client) {
         .on("postgres_changes", { event: "*", schema: "public", table: "recipe_overrides", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .on("postgres_changes", { event: "*", schema: "public", table: "quantity_overrides", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .on("postgres_changes", { event: "*", schema: "public", table: "favorites", filter: `family_id=eq.${currentFamilyId}` }, callback)
+        .on("postgres_changes", { event: "*", schema: "public", table: "custom_ingredients", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .subscribe();
       return () => client.removeChannel(channel);
     }

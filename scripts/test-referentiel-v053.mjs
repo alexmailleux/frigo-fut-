@@ -32,10 +32,10 @@ for (const n of ['Lasagne', 'Pâtes à lasagnes', 'Coriandre en poudre', 'Corian
 }
 
 // Basiques : la liste validée
-const YES = ['Sucre vanillé','Beurre','Ail en poudre','Bouillon de bœuf','Bouillon de légumes','Bouillon de poisson','Cannelle','Cardamome','Clou de girofle','Cumin','Curcuma','Curry','Eau','Farine','Fécule','Gingembre moulu','Herbes de Provence','Huile',"Huile d'olive",'Huile de colza','Laurier','Levure','Levure chimique','Miel','Muscade','Mélange 5 épices','Paprika',"Piment d'Espelette",'Piment de Cayenne','Piment en poudre','Poivre','Ras el hanout','Sauce soja','Sel','Sucre','Vinaigre','Vinaigre balsamique','Vinaigre de vin',
+const YES = ['Sucre vanillé','Beurre','Ail en poudre','Bouillon de bœuf','Bouillon de légumes','Bouillon de poisson','Bouillon de volaille','Cannelle','Cardamome','Clou de girofle','Cumin','Curcuma','Curry','Eau','Farine','Fécule','Gingembre moulu','Herbes de Provence','Huile',"Huile d'olive",'Huile de colza','Laurier','Levure','Levure chimique','Miel','Muscade','Mélange 5 épices','Paprika',"Piment d'Espelette",'Piment de Cayenne','Piment en poudre','Poivre','Ras el hanout','Sauce soja','Sel','Sucre','Vinaigre','Vinaigre balsamique','Vinaigre de vin',
   'Huile de sésame','Huile de tournesol',"Huile d'arachide",'Sucre en morceaux','Farine de sarrasin','Maïzena','Fécule de pomme de terre','Poivre 4 épices','Gros sel','Curry vert','Curry jaune','Graines de coriandre','Matière grasse','Beurre allégé','Vinaigre blanc','Vinaigre balsamique blanc'];
 t('liste des basiques exacte', () => assert.deepEqual(INGREDIENTS.filter((i) => i[2]).map((i) => i[0]).sort(), [...YES].sort()));
-for (const n of ['Cassonade', 'Agneau', 'Oignon', 'Ail', 'Moutarde', 'Mayonnaise', 'Bouillon de volaille', "Selle d'agneau"]) t(`pas basique : ${n}`, () => assert.equal(isStaple(n), false));
+for (const n of ['Cassonade', 'Agneau', 'Oignon', 'Ail', 'Moutarde', 'Mayonnaise', "Selle d'agneau"]) t(`pas basique : ${n}`, () => assert.equal(isStaple(n), false));
 
 // Suggestions par famille
 t('« pâte » : penne, spaghetti, rigatoni en tête', () => assert.deepEqual(suggestIngredients('pâte', 6).slice(0, 4), ['Pâtes', 'Penne', 'Spaghetti', 'Rigatoni']));

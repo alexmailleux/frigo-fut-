@@ -68,7 +68,16 @@ const I = () => idx || build();
 
 export function getIngredient(name) { return I().byName.get(name) || null; }
 
+const _cache = new Map();
 export function resolveIngredient(input) {
+  const key = String(input ?? '');
+  if (_cache.has(key)) return _cache.get(key);
+  const r = _resolve(key);
+  if (_cache.size > 2000) _cache.clear();
+  _cache.set(key, r);
+  return r;
+}
+function _resolve(input) {
   const { exact, folded, foldList, fuse } = I();
   const k = normText(input);
   if (!k) return { status: 'empty' };
@@ -132,6 +141,12 @@ function rankSuggestions(k, f, limit) {
 // ---------- accès aux données ----------
 export const ingredientType = (name) => getIngredient(name)?.type ?? null;
 export const ingredientRayon = (name) => getIngredient(name)?.rayon ?? null;
+/** Rayon d'un nom saisi librement (faute, pluriel, variante…). null si inconnu ou ambigu -> l'appelant se replie sur categorizeIngredient. */
+export function rayonOf(input) {
+  const r = resolveIngredient(input);
+  if (!r.ingredient || r.status === 'ambiguous') return null;
+  return ingredientRayon(r.ingredient);
+}
 export const isStaple = (name) => !!getIngredient(name)?.staple;
 export const allowedUnits = (name) => getIngredient(name)?.units ?? null;
 export const defaultUnit = (name) => allowedUnits(name)?.[0] ?? null;

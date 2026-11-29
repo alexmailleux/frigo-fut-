@@ -11,7 +11,7 @@ import {
 } from './utils.js';
 import Fuse from 'fuse.js';
 import { createStore } from './store.js';
-import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText } from './ingredients-ref.js';
+import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -111,6 +111,10 @@ const app = Vue.createApp({
       newFridgeItemName: "",
       newFridgeItemQty: "",
       newFridgeItemUnit: "g",
+      customIngredients: [],
+      classifyModal: null,
+      rayonOptions: RAYONS,
+      genericUnits: GENERIC_UNITS,
       fridgeNameFocused: false,
       extraNameFocused: false,
       newItemFocused: false,
@@ -432,6 +436,7 @@ const app = Vue.createApp({
       return [...derived, ...manual];
     },
     shoppingListGrouped() {
+      void this.customIngredients; // se recalcule quand un ingrédient est ajouté
       const order = ["Fruits & légumes", "Viandes & poissons", "Produits laitiers & œufs", "Épicerie & féculents", "Autres"];
       const groups = {};
       for (const item of this.shoppingList) {
@@ -449,6 +454,7 @@ const app = Vue.createApp({
       return Object.values(this.fridgeItems).sort((a, b) => a.name.localeCompare(b.name, "fr"));
     },
     fridgeGrouped() {
+      void this.customIngredients; // se recalcule quand un ingrédient est ajouté
       const order = ["Fruits & légumes", "Viandes & poissons", "Produits laitiers & œufs", "Épicerie & féculents", "Autres"];
       const groups = {};
       for (const item of this.fridgeItemsList) {
@@ -461,6 +467,7 @@ const app = Vue.createApp({
     // choisies selon les rayons réellement présents au Frigo. Sert de
     // complément quand peu de vraies recettes matchent bien.
     fridgeTemplateSuggestions() {
+      void this.customIngredients; // se recalcule quand un ingrédient est ajouté
       if (!this.fridgeItemsList.length) return [];
       // v0.5.2 : on compte les TYPES d'ingrédients utiles au gabarit (et non plus les rayons entiers)
       const usable = this.fridgeItemsList.filter(i => !isStapleIngredient({ name: i.name, unit: i.unit, qty: i.qty, staple: false }));
@@ -653,6 +660,66 @@ const app = Vue.createApp({
         this.showToast("Article du Frigo mis à jour 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
+    // ---- ingrédient inconnu : classement obligatoire (rayon + 1 à 3 unités) ----
+    askClassify(name, suggestions) {
+      return new Promise(resolve => {
+        this._classifyResolve = resolve;
+        this.classifyModal = { name, rayon: "", units: [], suggestions: suggestions || [] };
+      });
+    },
+    closeClassify(result) {
+      const r = this._classifyResolve; this._classifyResolve = null; this.classifyModal = null;
+      if (r) r(result);
+    },
+    cancelClassify() { this.closeClassify(null); },
+    pickClassifySuggestion(n) { this.closeClassify(n); },
+    toggleClassifyUnit(u) {
+      const a = this.classifyModal.units, i = a.indexOf(u);
+      if (i >= 0) a.splice(i, 1);
+      else if (a.length < 3) a.push(u);
+      else this.showToast("3 unités au maximum");
+    },
+    async confirmClassify() {
+      const m = this.classifyModal;
+      const name = m.name.trim();
+      if (!name || !m.rayon || !m.units.length) return;
+      try {
+        const r = resolveIngredient(name);
+        if (r.status === "exact" || r.status === "corrected") { this.closeClassify(r.ingredient); return; }
+        await this.store.addCustomIngredient({ name, rayon: m.rayon, units: [...m.units] });
+        await this.refreshCustomIngredients();
+        this.closeClassify(name);
+      } catch (e) { this.showToast(this.friendlyError(e)); }
+    },
+    // Renvoie le nom à utiliser (canonique si reconnu), ou null si l'utilisateur annule le classement.
+    async ensureKnownIngredient(raw) {
+      const t = (raw || "").trim();
+      if (!t) return "";
+      if (isKnownRecipeName(t)) return t; // ligne d'une recette d'origine, déjà rattachée au référentiel
+      const r = resolveIngredient(t);
+      if (r.status === "unknown" || r.status === "ambiguous") return this.askClassify(t, r.suggestions || []);
+      return canonicalName(t);
+    },
+    // ---- gestion des ingrédients ajoutés (onglet Compte) ----
+    async saveCustomIngredient(ci, patch) {
+      const data = { name: ci.name, rayon: ci.rayon, units: ci.units, ...patch };
+      if (!data.name.trim() || !data.units.length) return;
+      try {
+        await this.store.updateCustomIngredient(ci.id, data);
+        await this.refreshCustomIngredients();
+      } catch (e) { this.showToast(this.friendlyError(e)); await this.refreshCustomIngredients(); }
+    },
+    toggleCustomUnit(ci, u) {
+      const a = [...ci.units], i = a.indexOf(u);
+      if (i >= 0) { if (a.length === 1) return; a.splice(i, 1); }
+      else if (a.length < 3) a.push(u);
+      else { this.showToast("3 unités au maximum"); return; }
+      this.saveCustomIngredient(ci, { units: a });
+    },
+    async deleteCustomIngredient(ci) {
+      await this.store.removeCustomIngredient(ci.id);
+      await this.refreshCustomIngredients();
+    },
     // ---- autocomplétion unifiée (référentiel d'ingrédients) ----
     refSuggestions(text) {
       const q = (text || "").trim();
@@ -685,8 +752,10 @@ const app = Vue.createApp({
     pickShoppingName(name) { this.newItemName = name; this.newItemFocused = false; },
     // ---- ajout manuel d'un article directement dans le Frigo ----
     async addFridgeItemManual() {
-      const name = canonicalName(this.newFridgeItemName);
+      if (!this.newFridgeItemName.trim()) return;
+      const name = await this.ensureKnownIngredient(this.newFridgeItemName);
       if (!name) return;
+      if (!unitOptionsFor(name).includes(this.newFridgeItemUnit)) this.newFridgeItemUnit = defaultUnitFor(name) || this.newFridgeItemUnit;
       const qty = this.newFridgeItemQty === "" ? 0 : Number(this.newFridgeItemQty);
       if (!(qty >= 0)) { this.showToast("Indique une quantité valide"); return; }
       try {
@@ -738,6 +807,11 @@ const app = Vue.createApp({
       }
     },
     async refreshOverrides() { this.overrides = await this.store.getOverrides(); },
+    async refreshCustomIngredients() {
+      const list = await this.store.getCustomIngredients();
+      registerCustomIngredients(list);
+      this.customIngredients = list;
+    },
     async refreshFridge() { this.fridgeItems = await this.store.getFridgeItems(); },
     async refreshCustomRecipes() { this.customRecipes = await this.store.getCustomRecipes(); },
     async refreshRecipeOverrides() { this.recipeOverrides = await this.store.getRecipeOverrides(); },
@@ -753,7 +827,7 @@ const app = Vue.createApp({
       // des sélections de la semaine (refreshWeekSelections) a besoin de
       // connaître l'intégralité de allRecipes pour savoir quelles recettes
       // existent encore réellement.
-      await Promise.all([this.refreshCustomRecipes(), this.refreshRecipeOverrides()]);
+      await Promise.all([this.refreshCustomRecipes(), this.refreshRecipeOverrides(), this.refreshCustomIngredients()]);
       await Promise.all([
         this.refreshWeekSelections(), this.refreshOverrides(),
         this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites(),
@@ -983,7 +1057,8 @@ const app = Vue.createApp({
       await this.refreshOverrides();
     },
     async addManualItem() {
-      const name = canonicalName(this.newItemName);
+      if (!this.newItemName.trim()) return;
+      const name = await this.ensureKnownIngredient(this.newItemName);
       if (!name) return;
       try {
         const item = { id: "manual-" + uid(), name, qty: null, unit: "" };
@@ -1135,6 +1210,12 @@ const app = Vue.createApp({
         .map(i => ({ name: i.name.trim(), qty: i.qty === "" ? null : Number(i.qty) || null, unit: i.unit || "pièce", staple: !!i.staple }));
       const cleanSteps = this.recipeForm.steps.map(s => s.trim()).filter(Boolean);
       if (cleanIngredients.length === 0) { this.showToast("Ajoute au moins un ingrédient"); return; }
+      // Chaque ingrédient inconnu doit être classé avant l'enregistrement.
+      for (const ing of cleanIngredients) {
+        const n = await this.ensureKnownIngredient(ing.name);
+        if (!n) { this.showToast("Enregistrement annulé : classe l'ingrédient « " + ing.name + " »"); return; }
+        ing.name = n;
+      }
       const payload = {
         title: this.recipeForm.title.trim(),
         subtitle: this.recipeForm.subtitle.trim(),

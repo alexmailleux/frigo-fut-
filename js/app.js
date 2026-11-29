@@ -12,6 +12,7 @@ import {
 import Fuse from 'fuse.js';
 import { createStore } from './store.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
+import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit } from './courses-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -99,6 +100,9 @@ const app = Vue.createApp({
       overrides: { removed: [], manual: [] },
       fridgeItems: {},
       newItemName: "",
+      newItemQty: "",
+      newItemUnit: "pièce",
+      editNameFocused: false,
       pendingRemoveItem: null,
       collapsedCategories: [],
       quantityOverrides: {},
@@ -626,17 +630,18 @@ const app = Vue.createApp({
     // ---- édition d'un article ajouté à la main ----
     openManualEdit(item) {
       this.manualEditItem = item;
-      this.manualEditForm = { name: item.name, qty: item.buyQty ?? "", unit: item.unit || "" };
+      this.manualEditForm = { name: item.name, qty: item.buyQty ?? "", unit: item.unit || baseUnit(item.name) };
+      this.editNameFocused = false;
     },
     cancelManualEdit() { this.manualEditItem = null; },
     async confirmManualEdit() {
-      const name = this.manualEditForm.name.trim();
-      if (!name) { this.showToast("Le nom ne peut pas être vide"); return; }
+      const parsed = parseOptionalQty(this.manualEditForm.qty);
+      if (!parsed.ok) { this.showToast("Indique une quantité supérieure à 0, ou laisse vide"); return; }
+      const item = this.manualEditItem;
+      const checked = await this.checkEditForm(this.manualEditForm, item);
+      if (!checked) return;
       try {
-        await this.store.updateManualItem(this.manualEditItem.key, {
-          name, qty: this.manualEditForm.qty === "" ? null : Number(this.manualEditForm.qty),
-          unit: this.manualEditForm.unit
-        });
+        await this.store.updateManualItem(item.key, { name: checked.name, qty: parsed.qty, unit: checked.unit });
         await this.refreshOverrides();
         this.manualEditItem = null;
         this.showToast("Article mis à jour 👍");
@@ -645,20 +650,59 @@ const app = Vue.createApp({
     // ---- édition d'un article du Frigo (nom / unité / quantité) ----
     openFridgeEdit(item) {
       this.fridgeEditItem = item;
-      this.fridgeEditForm = { name: item.name, qty: item.qty ?? "", unit: item.unit || "" };
+      this.fridgeEditForm = { name: item.name, qty: item.qty ?? "", unit: item.unit || baseUnit(item.name) };
+      this.editNameFocused = false;
     },
     cancelFridgeEdit() { this.fridgeEditItem = null; },
     async confirmFridgeEdit() {
-      const name = this.fridgeEditForm.name.trim();
-      if (!name) { this.showToast("Le nom ne peut pas être vide"); return; }
       const qty = this.fridgeEditForm.qty === "" ? 0 : Number(this.fridgeEditForm.qty);
       if (!(qty >= 0)) { this.showToast("Indique une quantité valide"); return; }
+      const item = this.fridgeEditItem;
+      const checked = await this.checkEditForm(this.fridgeEditForm, item);
+      if (!checked) return;
       try {
-        await this.store.updateFridgeItem(this.fridgeEditItem.key, name, this.fridgeEditForm.unit.trim(), qty);
+        await this.store.updateFridgeItem(item.key, checked.name, checked.unit, qty);
+        // L'ancienne clé disparaît, ou le stock tombe à zéro : l'article redevient éligible aux courses.
+        const newKey = normalizeKey(checked.name, checked.unit);
+        if (newKey !== item.key) await this.store.removeRemovedOverride(item.key);
         await this.refreshFridge();
+        if (!(this.fridgeItems[newKey]?.qty > 0)) await this.store.removeRemovedOverride(newKey);
+        await this.refreshOverrides();
         this.fridgeEditItem = null;
         this.showToast("Article du Frigo mis à jour 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
+    },
+    // ---- règles communes aux deux fenêtres ✏️ ----
+    editUnits(form, item) {
+      return item ? editUnitOptions(form.name, item.name, item.unit) : [];
+    },
+    // Pendant la frappe : si l'unité n'a plus de sens pour ce nom, on affiche l'unité de base.
+    onEditNameInput(form, item) {
+      const options = this.editUnits(form, item);
+      if (!options.includes(form.unit)) form.unit = defaultUnitFor(form.name) || options[0];
+    },
+    pickEditName(form, item, name) {
+      form.name = name;
+      this.onEditNameInput(form, item);
+      this.editNameFocused = false;
+    },
+    // Valide nom + unité via le référentiel. Renvoie { name, unit }, ou null (la fenêtre reste ouverte).
+    async checkEditForm(form, item) {
+      let name = form.name.trim();
+      if (!name) { this.showToast("Le nom ne peut pas être vide"); return null; }
+      // Nom inchangé et déjà connu : on n'y touche pas (sinon la clé changerait à notre insu).
+      if (name !== item.name || isNewIngredient(name)) {
+        name = await this.ensureKnownIngredient(name);
+        if (!name) return null;
+      }
+      const options = editUnitOptions(name, item.name, item.unit);
+      if (!options.includes(form.unit)) {
+        form.name = name;
+        form.unit = baseUnit(name);
+        this.showToast(`Unité à confirmer pour ${name}, puis enregistre`);
+        return null;
+      }
+      return { name, unit: form.unit };
     },
     // ---- ingrédient inconnu : classement obligatoire (rayon + 1 à 3 unités) ----
     askClassify(name, suggestions) {
@@ -749,17 +793,37 @@ const app = Vue.createApp({
       this.extraUnit = defaultUnitFor(name) || unitOptionsFor(name)[0];
       this.extraNameFocused = false;
     },
-    pickShoppingName(name) { this.newItemName = name; this.newItemFocused = false; },
+    onShoppingNameInput() {
+      const opts = unitOptionsFor(this.newItemName);
+      const u = defaultUnitFor(this.newItemName);
+      if (u) this.newItemUnit = u;
+      else if (!opts.includes(this.newItemUnit)) this.newItemUnit = opts[0];
+    },
+    pickShoppingName(name) {
+      this.newItemName = name;
+      this.newItemUnit = baseUnit(name);
+      this.newItemFocused = false;
+    },
     // ---- ajout manuel d'un article directement dans le Frigo ----
     async addFridgeItemManual() {
       if (!this.newFridgeItemName.trim()) return;
       const name = await this.ensureKnownIngredient(this.newFridgeItemName);
       if (!name) return;
-      if (!unitOptionsFor(name).includes(this.newFridgeItemUnit)) this.newFridgeItemUnit = defaultUnitFor(name) || this.newFridgeItemUnit;
+      const choice = chooseUnit(name, this.newFridgeItemUnit);
+      if (!choice.ok) {
+        const refused = this.newFridgeItemUnit;
+        this.newFridgeItemUnit = choice.unit;
+        // Avec une quantité saisie, on ne change jamais l'unité en silence (500 g ≠ 500 pièces).
+        if (this.newFridgeItemQty !== "") {
+          this.newFridgeItemName = name;
+          this.showToast(`« ${refused} » n'est pas une unité pour ${name} : vérifie, puis appuie sur +`);
+          return;
+        }
+      }
       const qty = this.newFridgeItemQty === "" ? 0 : Number(this.newFridgeItemQty);
       if (!(qty >= 0)) { this.showToast("Indique une quantité valide"); return; }
       try {
-        const unit = (this.newFridgeItemUnit || defaultUnitFor(name) || "").trim();
+        const unit = this.newFridgeItemUnit;
         const key = normalizeKey(name, unit);
         await this.store.addToFridge(key, name, unit, qty);
         await this.refreshFridge();
@@ -989,8 +1053,16 @@ const app = Vue.createApp({
     // L'article disparaît de la liste de façon garantie, même s'il avait une
     // quantité modifiée à la main (l'override est alors effacé).
     async moveToFridge(item) {
+      // Ligne manuelle : le nom passe par le référentiel (les anciennes lignes peuvent être inconnues),
+      // et la clé du Frigo est nom|unité, comme pour les recettes.
+      let validName = item.name;
+      if (item.isManual) {
+        validName = await this.ensureKnownIngredient(item.name);
+        if (!validName) return;
+      }
       try {
-        await this.store.addToFridge(item.key, item.name, item.unit || null, item.buyQty ?? 0);
+        const bought = resolvePurchase(item, validName);
+        await this.store.addToFridge(bought.key, bought.name, bought.unit, bought.qty);
         if (item.isManual) {
           await this.store.removeManualItem(item.key);
           await this.refreshOverrides();
@@ -1001,7 +1073,7 @@ const app = Vue.createApp({
           await this.refreshQuantityOverrides();
         }
         await this.refreshFridge();
-        this.showToast(`${item.name} ajouté au Frigo 🧊`);
+        this.showToast(`${bought.name} ajouté au Frigo 🧊`);
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
     // Si l'article était masqué de la liste de courses suite à un achat
@@ -1058,13 +1130,25 @@ const app = Vue.createApp({
     },
     async addManualItem() {
       if (!this.newItemName.trim()) return;
+      const parsed = parseOptionalQty(this.newItemQty);
+      if (!parsed.ok) { this.showToast("Indique une quantité supérieure à 0, ou laisse vide"); return; }
       const name = await this.ensureKnownIngredient(this.newItemName);
       if (!name) return;
+      const choice = chooseUnit(name, this.newItemUnit);
+      if (!choice.ok) {
+        const refused = this.newItemUnit;
+        this.newItemUnit = choice.unit;
+        if (parsed.qty !== null) {
+          this.newItemName = name;
+          this.showToast(`« ${refused} » n'est pas une unité pour ${name} : vérifie, puis appuie sur +`);
+          return;
+        }
+      }
       try {
-        const item = { id: "manual-" + uid(), name, qty: null, unit: "" };
+        const item = { id: "manual-" + uid(), name, qty: parsed.qty, unit: choice.unit };
         await this.store.addManualItem(item);
         await this.refreshOverrides();
-        this.newItemName = "";
+        this.newItemName = ""; this.newItemQty = ""; this.newItemUnit = "pièce";
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
     async shareShoppingList() {

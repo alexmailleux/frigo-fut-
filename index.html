@@ -381,15 +381,20 @@
           </ul>
         </div>
 
-        <div class="list-bottom-spacer"></div>
+        <div class="list-bottom-spacer two-rows"></div>
 
-        <div class="add-item-bar">
-          <div style="flex:1;position:relative;">
-            <input class="input" v-model="newItemName" @focus="newItemFocused=true" @blur="newItemFocused=false" @keyup.enter="addManualItem" placeholder="Ajouter un article (ex: papier essuie-tout)" autocomplete="off" />
+        <div class="add-item-bar two-rows">
+          <div class="add-name">
+            <input class="input" v-model="newItemName" @input="onShoppingNameInput" @focus="newItemFocused=true" @blur="newItemFocused=false" @keyup.enter="addManualItem" placeholder="Ajouter un article (ex: yaourts)" autocomplete="off" />
             <div v-if="newItemFocused && refSuggestions(newItemName).length" class="dropdown-panel dropdown-up" style="z-index:40;">
               <div v-for="s in refSuggestions(newItemName)" :key="s" class="dropdown-option" @mousedown.prevent="pickShoppingName(s)">🔎 {{ s }}</div>
             </div>
+            <div v-if="refIsNew(newItemName)" class="new-ing-hint">✨ nouvel ingrédient</div>
           </div>
+          <input class="input add-qty" type="number" min="0" step="any" v-model="newItemQty" @keyup.enter="addManualItem" placeholder="Qté (facultatif)" />
+          <select class="input add-unit" v-model="newItemUnit" aria-label="Unité">
+            <option v-for="u in refUnits(newItemName, newItemUnit)" :key="u" :value="u">{{ u }}</option>
+          </select>
           <button class="btn btn-secondary" @click="addManualItem">+</button>
         </div>
       </section>
@@ -426,7 +431,7 @@
           </ul>
         </div>
 
-        <div class="list-bottom-spacer"></div>
+        <div class="list-bottom-spacer two-rows"></div>
 
         <div class="add-item-bar" style="flex-wrap:wrap;">
           <div style="flex:2;min-width:120px;position:relative;">
@@ -900,16 +905,24 @@
           <h3 class="text-center">Modifier l'article</h3>
           <div class="field mt-16">
             <label class="field-label">Nom</label>
-            <input class="input" v-model="manualEditForm.name" />
+            <div style="position:relative;">
+              <input class="input" v-model="manualEditForm.name" @input="onEditNameInput(manualEditForm, manualEditItem)" @focus="editNameFocused=true" @blur="editNameFocused=false" autocomplete="off" />
+              <div v-if="editNameFocused && refSuggestions(manualEditForm.name).length" class="dropdown-panel" style="z-index:40;">
+                <div v-for="s in refSuggestions(manualEditForm.name)" :key="s" class="dropdown-option" @mousedown.prevent="pickEditName(manualEditForm, manualEditItem, s)">🔎 {{ s }}</div>
+              </div>
+            </div>
+            <div v-if="refIsNew(manualEditForm.name)" class="new-ing-hint">✨ nouvel ingrédient</div>
           </div>
           <div style="display:flex;gap:8px;">
             <div class="field" style="flex:1;">
               <label class="field-label">Quantité</label>
-              <input class="input" type="number" min="0" v-model="manualEditForm.qty" />
+              <input class="input" type="number" min="0" step="any" v-model="manualEditForm.qty" />
             </div>
             <div class="field" style="flex:1;">
               <label class="field-label">Unité</label>
-              <input class="input" v-model="manualEditForm.unit" placeholder="ex: g, pièce..." />
+              <select class="input" v-model="manualEditForm.unit">
+                <option v-for="u in editUnits(manualEditForm, manualEditItem)" :key="u" :value="u">{{ u }}</option>
+              </select>
             </div>
           </div>
           <div class="confirm-actions">
@@ -929,16 +942,24 @@
           <h3 class="text-center">Modifier l'article du Frigo</h3>
           <div class="field mt-16">
             <label class="field-label">Nom</label>
-            <input class="input" v-model="fridgeEditForm.name" />
+            <div style="position:relative;">
+              <input class="input" v-model="fridgeEditForm.name" @input="onEditNameInput(fridgeEditForm, fridgeEditItem)" @focus="editNameFocused=true" @blur="editNameFocused=false" autocomplete="off" />
+              <div v-if="editNameFocused && refSuggestions(fridgeEditForm.name).length" class="dropdown-panel" style="z-index:40;">
+                <div v-for="s in refSuggestions(fridgeEditForm.name)" :key="s" class="dropdown-option" @mousedown.prevent="pickEditName(fridgeEditForm, fridgeEditItem, s)">🔎 {{ s }}</div>
+              </div>
+            </div>
+            <div v-if="refIsNew(fridgeEditForm.name)" class="new-ing-hint">✨ nouvel ingrédient</div>
           </div>
           <div style="display:flex;gap:8px;">
             <div class="field" style="flex:1;">
               <label class="field-label">Quantité</label>
-              <input class="input" type="number" min="0" v-model="fridgeEditForm.qty" />
+              <input class="input" type="number" min="0" step="any" v-model="fridgeEditForm.qty" />
             </div>
             <div class="field" style="flex:1;">
               <label class="field-label">Unité</label>
-              <input class="input" v-model="fridgeEditForm.unit" placeholder="ex: g, pièce..." />
+              <select class="input" v-model="fridgeEditForm.unit">
+                <option v-for="u in editUnits(fridgeEditForm, fridgeEditItem)" :key="u" :value="u">{{ u }}</option>
+              </select>
             </div>
           </div>
           <div class="confirm-actions">

@@ -616,6 +616,12 @@ label.field-label {
 }
 .list-bottom-spacer { height: 84px; }
 .add-item-bar .input { flex: 1; }
+/* v0.5.3 : ajout aux courses sur deux lignes (nom, puis quantité + unité + bouton) */
+.add-item-bar.two-rows { flex-wrap: wrap; }
+.add-item-bar.two-rows .add-name { flex: 1 0 100%; position: relative; }
+.add-item-bar.two-rows .add-qty { flex: 1; min-width: 0; width: 0; }
+.add-item-bar.two-rows .add-unit { flex: 1; min-width: 0; width: 0; }
+.list-bottom-spacer.two-rows { height: 150px; }
 
 /* Cartes "idées improvisées" (gabarits anti-gaspi fourre-tout) */
 .template-idea-item {

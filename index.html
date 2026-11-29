@@ -373,7 +373,10 @@
                 <div class="item-source" v-if="item.sources && item.sources.length">
                   Pour : {{ uniqueSourceTitles(item.sources) }}
                 </div>
-                <div class="item-source" v-else-if="item.isManual">Ajouté manuellement</div>
+                <div class="item-source" v-if="item.derivedKey && item.manualIds.length">
+                  + ajout manuel{{ item.manualQty ? ' : ' + formatQty(item.manualQty, item.unit) : '' }}
+                </div>
+                <div class="item-source" v-if="item.isManual">Ajouté manuellement</div>
               </div>
               <button class="edit-item-btn" @click="item.isManual ? openManualEdit(item) : openQtyEdit(item)" title="Modifier">✏️</button>
               <button class="remove-x" @click="requestRemove(item)">✕</button>
@@ -425,6 +428,7 @@
                 <div class="item-name">{{ item.name }}</div>
                 <div class="item-qty">{{ item.unit ? formatQty(item.qty, item.unit) : item.qty }}</div>
               </div>
+              <button class="edit-item-btn return-btn" @click="returnToShoppingList(item)" title="Remettre dans la liste de courses" aria-label="Remettre dans la liste de courses">↩</button>
               <button class="edit-item-btn" @click="openFridgeEdit(item)" title="Modifier nom / unité / quantité">✏️</button>
               <button class="remove-x" @click="removeFridgeItemAction(item.key)" title="Retirer (utilisé ou jeté en dehors de l'app)">✕</button>
             </li>
@@ -732,7 +736,12 @@
         <div class="confirm-box">
           <span class="emoji">⚠️</span>
           <h3>Retirer "{{ pendingRemoveItem.name }}" ?</h3>
-          <p>Cet ingrédient est nécessaire pour : <b>{{ uniqueSourceTitles(pendingRemoveItem.sources) }}</b>. Si tu le retires, il ne sera plus dans ta liste de courses.</p>
+          <p v-if="pendingRemoveItem.derivedKey">
+            Cet ingrédient est nécessaire pour : <b>{{ uniqueSourceTitles(pendingRemoveItem.sources) }}</b>.
+            <template v-if="pendingRemoveItem.manualIds.length"> Ton ajout manuel sera supprimé aussi.</template>
+            Si tu le retires, toute la ligne disparaît de ta liste de courses.
+          </p>
+          <p v-else>Cet article a été ajouté à la main. Toute la ligne sera supprimée de ta liste de courses.</p>
           <div class="confirm-actions">
             <button class="btn btn-outline" @click="cancelRemove">Annuler</button>
             <button class="btn btn-danger" @click="confirmRemove">Retirer</button>
@@ -882,7 +891,7 @@
         <div class="confirm-box">
           <span class="emoji">✏️</span>
           <h3>Modifier la quantité</h3>
-          <p>Pour <b>{{ qtyEditItem.name }}</b>, besoin calculé de {{ formatQty(qtyEditItem.totalQty, qtyEditItem.unit) }}. Quelle quantité vas-tu acheter au total ?</p>
+          <p>Pour <b>{{ qtyEditItem.name }}</b>, besoin calculé de {{ formatQty(qtyEditItem.totalQty, qtyEditItem.unit) }}<template v-if="qtyEditItem.manualQty">, plus {{ formatQty(qtyEditItem.manualQty, qtyEditItem.unit) }} ajouté à la main</template>. Quelle quantité vas-tu acheter au total ?</p>
           <div class="field" style="display:flex;gap:8px;align-items:center;justify-content:center;">
             <input class="input" style="width:110px;text-align:center;" type="number" min="0" step="1" v-model="qtyEditInput" @keyup.enter="confirmQtyEdit" autofocus />
             <span class="text-light">{{ qtyEditItem.unit }}</span>

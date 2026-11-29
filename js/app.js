@@ -12,7 +12,7 @@ import {
 import Fuse from 'fuse.js';
 import { createStore } from './store.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
-import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit } from './courses-logic.js';
+import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -433,11 +433,9 @@ const app = Vue.createApp({
     shoppingList() {
       const removed = new Set(this.overrides.removed);
       const derived = this.shoppingListRaw.filter(i => !removed.has(i.key));
-      const manual = this.overrides.manual.map(m => ({
-        key: m.id, name: m.name, unit: m.unit, buyQty: m.qty,
-        isAuGout: !m.unit, isManual: true, sources: []
-      }));
-      return [...derived, ...manual];
+      void this.customIngredients; // le rapprochement des noms dépend du référentiel complété
+      // v0.5.3 : une seule ligne par ingrédient + unité, les ajouts à la main s'additionnent.
+      return mergeShoppingLines(derived, this.overrides.manual);
     },
     shoppingListGrouped() {
       void this.customIngredients; // se recalcule quand un ingrédient est ajouté
@@ -601,8 +599,7 @@ const app = Vue.createApp({
     // ---- édition de quantité (liste de courses ET restes, même mécanisme) ----
     openQtyEdit(item) {
       this.qtyEditItem = item;
-      const existing = this.quantityOverrides[item.key];
-      this.qtyEditInput = existing ? String(existing.qty) : String(item.buyQty ?? "");
+      this.qtyEditInput = String(item.buyQty ?? ""); // total affiché (recettes + ajouts à la main)
     },
     cancelQtyEdit() {
       this.qtyEditItem = null;
@@ -610,22 +607,30 @@ const app = Vue.createApp({
     },
     async confirmQtyEdit() {
       const qty = Number(this.qtyEditInput);
-      if (!(qty >= 0)) { this.showToast("Indique une quantité valide"); return; }
+      if (this.qtyEditInput === "" || !(qty >= 0)) { this.showToast("Indique une quantité valide"); return; }
+      const item = this.qtyEditItem;
+      if (item.manualIds.length && qty === item.buyQty) { this.cancelQtyEdit(); return; }
       try {
-        await this.store.setQuantityOverride(this.qtyEditItem.key, qty, this.qtyEditItem.unit);
-        await this.refreshQuantityOverrides();
-        this.qtyEditItem = null;
-        this.qtyEditInput = "";
+        const split = splitEditedTotal(qty, item.manualQty);
+        await this.store.setQuantityOverride(item.derivedKey, split.derivedQty, item.unit);
+        // La part ajoutée à la main ne change que si le nouveau total est plus petit qu'elle.
+        if (split.manualQty < (item.manualQty || 0)) {
+          await this.replaceManualRows(item.manualIds, split.manualQty > 0
+            ? { name: item.name, qty: split.manualQty, unit: item.unit } : null);
+        }
+        this.cancelQtyEdit();
         this.showToast("Quantité mise à jour 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
+      await this.refreshShopping();
     },
     async clearQtyOverride() {
       if (!this.qtyEditItem) return;
-      await this.store.deleteQuantityOverride(this.qtyEditItem.key);
-      await this.refreshQuantityOverrides();
-      this.qtyEditItem = null;
-      this.qtyEditInput = "";
-      this.showToast("Retour à la quantité calculée automatiquement");
+      try {
+        await this.store.deleteQuantityOverride(this.qtyEditItem.derivedKey);
+        await this.refreshQuantityOverrides();
+        this.cancelQtyEdit();
+        this.showToast("Retour à la quantité calculée automatiquement");
+      } catch (e) { this.showToast(this.friendlyError(e)); }
     },
     // ---- édition d'un article ajouté à la main ----
     openManualEdit(item) {
@@ -641,11 +646,11 @@ const app = Vue.createApp({
       const checked = await this.checkEditForm(this.manualEditForm, item);
       if (!checked) return;
       try {
-        await this.store.updateManualItem(item.key, { name: checked.name, qty: parsed.qty, unit: checked.unit });
-        await this.refreshOverrides();
+        await this.replaceManualRows(item.manualIds, { name: checked.name, qty: parsed.qty, unit: checked.unit });
         this.manualEditItem = null;
         this.showToast("Article mis à jour 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
+      await this.refreshShopping();
     },
     // ---- édition d'un article du Frigo (nom / unité / quantité) ----
     openFridgeEdit(item) {
@@ -1005,18 +1010,28 @@ const app = Vue.createApp({
       const next = this.modalServings + delta;
       if (next < 1 || next > 6) return;
       this.modalServings = next;
+      const recipeId = this.openRecipeId;
       // Si la recette est déjà dans la semaine, on synchronise en direct ;
       // sinon on ajuste juste l'aperçu, la sélection se fera au clic sur
       // "Ajouter à ma semaine".
-      if (this.isSelected(this.openRecipeId)) {
-        await this.store.upsertWeekSelection(this.openRecipeId, next);
-        await this.refreshWeekSelections();
+      if (this.isSelected(recipeId)) {
+        try {
+          const before = this.aggregatedIngredients;
+          await this.store.upsertWeekSelection(recipeId, next);
+          await this.refreshWeekSelections();
+          if (delta > 0) await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
+        } catch (e) { this.showToast(this.friendlyError(e)); }
       }
     },
     async addToWeekFromModal() {
       try {
-        await this.store.upsertWeekSelection(this.openRecipeId, this.modalServings);
+        const recipeId = this.openRecipeId;
+        const servings = this.modalServings;
+        const previous = this.weekSelections.find(s => s.recipeId === recipeId);
+        const before = this.aggregatedIngredients;
+        await this.store.upsertWeekSelection(recipeId, servings);
         await this.refreshWeekSelections();
+        if (!previous || servings > previous.servings) await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
         this.showToast("Ajoutée à ta semaine 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
@@ -1047,34 +1062,98 @@ const app = Vue.createApp({
     },
 
     // ---------------------------------------------------------------- shopping list
+    // Une ligne affichée peut regrouper plusieurs ajouts à la main : on les remplace par un seul
+    // (`data`), ou on les supprime tous (`data` null). On écrit avant de supprimer.
+    async replaceManualRows(ids, data) {
+      const [first, ...rest] = ids;
+      if (data) await this.store.updateManualItem(first, data);
+      for (const id of data ? rest : ids) await this.store.removeManualItem(id);
+    },
+    async refreshShopping() {
+      await this.refreshOverrides();
+      await this.refreshQuantityOverrides();
+    },
+    // Empêche un double appui d'exécuter deux fois la même action (quantités doublées).
+    async runOnce(lockKey, action) {
+      this._locks = this._locks || new Set();
+      if (this._locks.has(lockKey)) return;
+      this._locks.add(lockKey);
+      try { await action(); }
+      finally { this._locks.delete(lockKey); }
+    },
+    // Recette ajoutée ou portions augmentées : ce que le stock ne couvre pas réapparaît dans la
+    // liste, même après un achat ou un ✕. `before` : les besoins agrégés d'avant le changement.
+    async resurfaceNeeds(before, keys) {
+      const { unhide, resetQty } = needsToResurface(before, this.aggregatedIngredients, keys, this.fridgeItems);
+      for (const key of unhide) {
+        if (this.overrides.removed.includes(key)) await this.store.removeRemovedOverride(key);
+      }
+      for (const key of resetQty) {
+        if (this.quantityOverrides[key]) await this.store.deleteQuantityOverride(key);
+      }
+      await this.refreshShopping();
+    },
+    recipeKeys(recipeId) {
+      return (this.recipeById(recipeId)?.ingredients || []).map(i => normalizeKey(i.name, i.unit));
+    },
+    // ↩ : l'article quitte le Frigo et repart dans la liste de courses avec sa quantité.
+    // On l'ajoute d'abord aux courses : en cas d'échec, il reste au Frigo.
+    async returnToShoppingList(item) {
+      await this.runOnce("fridge:" + item.key, async () => {
+        const name = await this.ensureKnownIngredient(item.name);
+        if (!name) return;
+        const current = this.fridgeItems[item.key];
+        if (!current) return;
+        const entry = returnEntry(current, name, "manual-" + uid());
+        try {
+          await this.store.addManualItem(entry);
+          try {
+            await this.store.removeFridgeItem(item.key);
+          } catch (e) {
+            await this.store.removeManualItem(entry.id).catch(() => {});
+            throw e;
+          }
+          await this.store.removeRemovedOverride(item.key);
+          await this.refreshFridge();
+          await this.refreshShopping();
+          // Une quantité fixée à la main sur la ligne rejointe est périmée : on recalcule.
+          const line = this.shoppingList.find(l => l.manualIds.includes(entry.id));
+          if (line && line.derivedKey && this.quantityOverrides[line.derivedKey]) {
+            await this.store.deleteQuantityOverride(line.derivedKey);
+          }
+          this.showToast(`${name} → liste de courses 🛒`);
+        } catch (e) { this.showToast(this.friendlyError(e)); }
+        await this.refreshFridge();
+        await this.refreshShopping();
+      });
+    },
     // Cocher un article pendant les courses : il quitte la liste et rejoint
     // le Frigo avec la quantité réellement achetée (buyQty), pas le besoin
     // théorique. Cumulatif : s'il y en avait déjà, ça s'additionne.
     // L'article disparaît de la liste de façon garantie, même s'il avait une
     // quantité modifiée à la main (l'override est alors effacé).
     async moveToFridge(item) {
-      // Ligne manuelle : le nom passe par le référentiel (les anciennes lignes peuvent être inconnues),
-      // et la clé du Frigo est nom|unité, comme pour les recettes.
-      let validName = item.name;
-      if (item.isManual) {
-        validName = await this.ensureKnownIngredient(item.name);
-        if (!validName) return;
-      }
-      try {
-        const bought = resolvePurchase(item, validName);
-        await this.store.addToFridge(bought.key, bought.name, bought.unit, bought.qty);
+      await this.runOnce("line:" + item.key, async () => {
+        // Ligne purement manuelle : le nom passe par le référentiel (les anciennes lignes peuvent
+        // être inconnues), et la clé du Frigo est nom|unité, comme pour les recettes.
+        let validName = item.name;
         if (item.isManual) {
-          await this.store.removeManualItem(item.key);
-          await this.refreshOverrides();
-        } else {
-          if (item.isOverridden) await this.store.deleteQuantityOverride(item.key);
-          await this.store.addRemovedOverride(item.key);
-          await this.refreshOverrides();
-          await this.refreshQuantityOverrides();
+          validName = await this.ensureKnownIngredient(item.name);
+          if (!validName) return;
         }
+        try {
+          const bought = resolvePurchase(item, validName);
+          await this.store.addToFridge(bought.key, bought.name, bought.unit, bought.qty);
+          for (const id of item.manualIds) await this.store.removeManualItem(id);
+          if (item.derivedKey) {
+            if (item.isOverridden) await this.store.deleteQuantityOverride(item.derivedKey);
+            await this.store.addRemovedOverride(item.derivedKey);
+          }
+          this.showToast(`${bought.name} ajouté au Frigo 🧊`);
+        } catch (e) { this.showToast(this.friendlyError(e)); }
         await this.refreshFridge();
-        this.showToast(`${bought.name} ajouté au Frigo 🧊`);
-      } catch (e) { this.showToast(this.friendlyError(e)); }
+        await this.refreshShopping();
+      });
     },
     // Si l'article était masqué de la liste de courses suite à un achat
     // précédent, on décolle cette étiquette : le stock repart à zéro, donc
@@ -1113,21 +1192,23 @@ const app = Vue.createApp({
         this.showToast(`${recipe.title} cuisinée 🍳`);
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
-    requestRemove(item) {
-      if (item.isManual) this.removeManualItemDirect(item.key);
-      else this.pendingRemoveItem = item;
-    },
+    // ✕ retire toute la ligne (besoin des recettes et ajouts à la main), après confirmation.
+    requestRemove(item) { this.pendingRemoveItem = item; },
     async confirmRemove() {
-      await this.store.addRemovedOverride(this.pendingRemoveItem.key);
-      await this.refreshOverrides();
+      const item = this.pendingRemoveItem;
+      if (!item) return;
       this.pendingRemoveItem = null;
-      this.showToast("Ingrédient retiré de la liste");
+      try {
+        if (item.derivedKey) {
+          await this.store.addRemovedOverride(item.derivedKey);
+          if (item.isOverridden) await this.store.deleteQuantityOverride(item.derivedKey);
+        }
+        await this.replaceManualRows(item.manualIds, null);
+        this.showToast("Ingrédient retiré de la liste");
+      } catch (e) { this.showToast(this.friendlyError(e)); }
+      await this.refreshShopping();
     },
     cancelRemove() { this.pendingRemoveItem = null; },
-    async removeManualItemDirect(key) {
-      await this.store.removeManualItem(key);
-      await this.refreshOverrides();
-    },
     async addManualItem() {
       if (!this.newItemName.trim()) return;
       const parsed = parseOptionalQty(this.newItemQty);

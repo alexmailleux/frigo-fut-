@@ -211,16 +211,11 @@ export const ideasMethods = {
     }
     if (!items.length) { this.showToast("Sélectionne au moins un ingrédient"); return; }
     try {
+      const before = this.aggregatedIngredients;
       await this.store.addWeekIdea(tpl.id, items);
-      // Un article acheté plus tôt est "masqué" de la liste de courses
-      // (removed). S'il en manque pour cette idée, on le rend de nouveau
-      // éligible pour que le manque apparaisse.
-      for (const it of items) {
-        const stock = this.fridgeItems[it.key] ? this.fridgeItems[it.key].qty : 0;
-        if (it.qty > stock) await this.store.removeRemovedOverride(it.key);
-      }
       await this.refreshWeekIdeas();
-      await this.refreshOverrides();
+      // Même règle que pour une recette : ce que le Frigo ne couvre pas réapparaît.
+      await this.resurfaceNeeds(before, items.map(i => i.key));
       this.closeTemplateDetail();
       this.showToast(`${tpl.title} ajoutée à ta semaine 👍`);
     } catch (e) { this.showToast(this.friendlyError(e)); }

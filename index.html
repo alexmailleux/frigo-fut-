@@ -111,13 +111,13 @@
         <!-- Deux barres distinctes : nom de recette / ingrédient -->
         <div class="search-row">
           <div class="dropdown-wrap search-cell">
-            <input class="input" v-model="recipeSearchQuery" @input="recipeNameFocused=true" @focus="recipeNameFocused=true" @blur="onRecipeNameBlur" placeholder="🔍 Nom de recette" autocomplete="off" />
+            <input class="input" :value="recipeSearchQuery" @input="recipeSearchQuery=$event.target.value; recipeNameFocused=true" @focus="recipeNameFocused=true" @blur="onRecipeNameBlur" placeholder="🔍 Nom de recette" autocomplete="off" />
             <div v-if="recipeNameFocused && recipeNameSuggestions.length" class="dropdown-panel">
               <div v-for="t in recipeNameSuggestions" :key="t" class="dropdown-option" @mousedown.prevent="selectRecipeName(t)">🔎 {{ t }}</div>
             </div>
           </div>
           <div class="dropdown-wrap search-cell">
-            <input class="input" v-model="ingredientInput" @input="ingredientInputFocused=true" @keyup.enter="addIngredientFilter" @focus="onIngredientFocus" @blur="onIngredientBlur" placeholder="🥕 Ingrédient" autocomplete="off" />
+            <input class="input" :value="ingredientInput" @input="ingredientInput=$event.target.value; ingredientInputFocused=true" @keyup.enter="addIngredientFilter" @focus="onIngredientFocus" @blur="onIngredientBlur" placeholder="🥕 Ingrédient" autocomplete="off" />
             <div v-if="ingredientInputFocused && ingredientSuggestions.length" class="dropdown-panel">
               <div v-for="s in ingredientSuggestions" :key="s" class="dropdown-option" @mousedown.prevent="selectIngredientSuggestion(s)">
                 🔎 {{ s }}
@@ -385,7 +385,7 @@
 
         <div class="add-item-bar two-rows">
           <div class="add-name">
-            <input class="input" v-model="newItemName" @input="newItemFocused=true; onShoppingNameInput()" @focus="newItemFocused=true" @blur="newItemFocused=false" @keyup.enter="addManualItem" placeholder="Ajouter un article (ex: yaourts)" autocomplete="off" />
+            <input class="input" :value="newItemName" @input="newItemName=$event.target.value; newItemFocused=true; onShoppingNameInput()" @focus="newItemFocused=true" @blur="newItemFocused=false" @keyup.enter="addManualItem" placeholder="Ajouter un article (ex: yaourts)" autocomplete="off" />
             <div v-if="newItemFocused && refSuggestions(newItemName).length" class="dropdown-panel dropdown-up" style="z-index:40;">
               <div v-for="s in refSuggestions(newItemName)" :key="s" class="dropdown-option" @mousedown.prevent="pickShoppingName(s)">🔎 {{ s }}</div>
             </div>
@@ -435,7 +435,7 @@
 
         <div class="add-item-bar" style="flex-wrap:wrap;">
           <div style="flex:2;min-width:120px;position:relative;">
-            <input class="input" v-model="newFridgeItemName" @input="fridgeNameFocused=true; onFridgeNameInput()" @focus="fridgeNameFocused=true" @blur="fridgeNameFocused=false" @keyup.enter="addFridgeItemManual" placeholder="Nom (ex: yaourts)" autocomplete="off" />
+            <input class="input" :value="newFridgeItemName" @input="newFridgeItemName=$event.target.value; fridgeNameFocused=true; onFridgeNameInput()" @focus="fridgeNameFocused=true" @blur="fridgeNameFocused=false" @keyup.enter="addFridgeItemManual" placeholder="Nom (ex: yaourts)" autocomplete="off" />
             <div v-if="fridgeNameFocused && refSuggestions(newFridgeItemName).length" class="dropdown-panel dropdown-up" style="z-index:40;">
               <div v-for="s in refSuggestions(newFridgeItemName)" :key="s" class="dropdown-option" @mousedown.prevent="pickFridgeName(s)">🔎 {{ s }}</div>
             </div>
@@ -642,7 +642,7 @@
               </div>
               <div class="idea-extra-form">
                 <div style="flex:2;min-width:0;position:relative;">
-                  <input class="input" v-model="extraName" @input="extraNameFocused=true; onExtraNameInput()" @focus="extraNameFocused=true" @blur="extraNameFocused=false" @keyup.enter="addTemplateExtra" placeholder="Ingrédient" autocomplete="off" />
+                  <input class="input" :value="extraName" @input="extraName=$event.target.value; extraNameFocused=true; onExtraNameInput()" @focus="extraNameFocused=true" @blur="extraNameFocused=false" @keyup.enter="addTemplateExtra" placeholder="Ingrédient" autocomplete="off" />
                   <div v-if="extraNameFocused && refSuggestions(extraName).length" class="dropdown-panel" style="z-index:40;">
                     <div v-for="s in refSuggestions(extraName)" :key="s" class="dropdown-option" @mousedown.prevent="pickExtraName(s)">🔎 {{ s }}</div>
                   </div>
@@ -823,7 +823,7 @@
           <div class="field">
             <label class="field-label">Tags</label>
             <div style="position:relative;">
-              <input class="input" v-model="recipeTagInput" @input="recipeTagInputFocused=true" @keyup.enter="addRecipeFormTag" @focus="onRecipeTagFocus" @blur="onRecipeTagBlur" placeholder="Ex : Poulet, Rapide..." />
+              <input class="input" :value="recipeTagInput" @input="recipeTagInput=$event.target.value; recipeTagInputFocused=true" @keyup.enter="addRecipeFormTag" @focus="onRecipeTagFocus" @blur="onRecipeTagBlur" placeholder="Ex : Poulet, Rapide..." />
               <div v-if="recipeTagInputFocused && recipeTagSuggestions.length" class="dropdown-panel" style="z-index:40;">
                 <div v-for="s in recipeTagSuggestions" :key="s" class="dropdown-option" @mousedown.prevent="selectRecipeFormTagSuggestion(s)">
                   🏷️ {{ s }}
@@ -846,7 +846,7 @@
               <option value="au-gout">au goût</option>
             </select>
             <div style="flex:1;position:relative;">
-              <input class="input" placeholder="Ingrédient" v-model="ing.name" @input="activeIngredientRowIndex=i" @focus="onIngredientRowFocus(i)" @blur="onIngredientRowBlur(i)" autocomplete="off" />
+              <input class="input" placeholder="Ingrédient" :value="ing.name" @input="ing.name=$event.target.value; activeIngredientRowIndex=i" @focus="onIngredientRowFocus(i)" @blur="onIngredientRowBlur(i)" autocomplete="off" />
               <div v-if="activeIngredientRowIndex===i && ingredientRowSuggestions(ing.name).length" class="dropdown-panel" style="z-index:40;">
                 <div v-for="s in ingredientRowSuggestions(ing.name)" :key="s" class="dropdown-option" @mousedown.prevent="selectIngredientRowSuggestion(i, s)">
                   🔎 {{ s }}
@@ -906,7 +906,7 @@
           <div class="field mt-16">
             <label class="field-label">Nom</label>
             <div style="position:relative;">
-              <input class="input" v-model="manualEditForm.name" @input="editNameFocused=true; onEditNameInput(manualEditForm, manualEditItem)" @focus="editNameFocused=true" @blur="editNameFocused=false" autocomplete="off" />
+              <input class="input" :value="manualEditForm.name" @input="manualEditForm.name=$event.target.value; editNameFocused=true; onEditNameInput(manualEditForm, manualEditItem)" @focus="editNameFocused=true" @blur="editNameFocused=false" autocomplete="off" />
               <div v-if="editNameFocused && refSuggestions(manualEditForm.name).length" class="dropdown-panel" style="z-index:40;">
                 <div v-for="s in refSuggestions(manualEditForm.name)" :key="s" class="dropdown-option" @mousedown.prevent="pickEditName(manualEditForm, manualEditItem, s)">🔎 {{ s }}</div>
               </div>
@@ -943,7 +943,7 @@
           <div class="field mt-16">
             <label class="field-label">Nom</label>
             <div style="position:relative;">
-              <input class="input" v-model="fridgeEditForm.name" @input="editNameFocused=true; onEditNameInput(fridgeEditForm, fridgeEditItem)" @focus="editNameFocused=true" @blur="editNameFocused=false" autocomplete="off" />
+              <input class="input" :value="fridgeEditForm.name" @input="fridgeEditForm.name=$event.target.value; editNameFocused=true; onEditNameInput(fridgeEditForm, fridgeEditItem)" @focus="editNameFocused=true" @blur="editNameFocused=false" autocomplete="off" />
               <div v-if="editNameFocused && refSuggestions(fridgeEditForm.name).length" class="dropdown-panel" style="z-index:40;">
                 <div v-for="s in refSuggestions(fridgeEditForm.name)" :key="s" class="dropdown-option" @mousedown.prevent="pickEditName(fridgeEditForm, fridgeEditItem, s)">🔎 {{ s }}</div>
               </div>

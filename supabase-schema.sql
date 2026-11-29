@@ -268,6 +268,28 @@ create policy "week_ideas_family" on week_ideas for all
   with check (family_id = my_family_id());
 
 -- ============================================================================
+-- Ingrédients ajoutés par l'utilisateur (v0.5.2) : un ingrédient absent du
+-- référentiel doit être classé (rayon + 1 à 3 unités) avant d'être utilisé.
+-- Partagés par toute la famille.
+-- ============================================================================
+create table if not exists custom_ingredients (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid references families(id) on delete cascade,
+  name text not null,
+  rayon text not null check (rayon in ('Fruits & légumes','Viandes & poissons','Produits laitiers & œufs','Épicerie & féculents','Autres')),
+  units text[] not null check (cardinality(units) between 1 and 3),
+  created_at timestamptz default now(),
+  unique (family_id, name)
+);
+create index if not exists custom_ingredients_family_idx on custom_ingredients (family_id);
+alter table custom_ingredients replica identity full;
+alter table custom_ingredients enable row level security;
+drop policy if exists "custom_ingredients_family" on custom_ingredients;
+create policy "custom_ingredients_family" on custom_ingredients for all
+  using (family_id = my_family_id())
+  with check (family_id = my_family_id());
+
+-- ============================================================================
 -- Fonction pour rejoindre une famille via son code d'invitation
 -- (SECURITY DEFINER : nécessaire pour pouvoir chercher le code sans exposer
 -- la table families à une lecture publique)
@@ -303,7 +325,7 @@ begin
   foreach t in array array[
     'weekly_selections', 'list_overrides', 'fridge_items',
     'custom_recipes', 'recipe_overrides', 'quantity_overrides', 'favorites',
-    'week_ideas'
+    'week_ideas', 'custom_ingredients'
   ]
   loop
     if not exists (

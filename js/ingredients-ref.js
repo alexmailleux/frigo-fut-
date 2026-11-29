@@ -48,6 +48,7 @@ function lev(a, b) { // Damerau-Levenshtein
 
 // ---------- index (construit une seule fois, à la première utilisation) ----------
 let idx = null;
+let customList = []; // ingrédients ajoutés par l'utilisateur : [{ name, rayon, units }]
 function build() {
   const byName = new Map(), exact = new Map(), folded = new Map(), docs = [];
   for (const [name, type, staple, units, aliases] of INGREDIENTS) {
@@ -59,6 +60,14 @@ function build() {
       const k = normText(l); if (!exact.has(k)) exact.set(k, item);
       const f = foldKey(l); if (!folded.has(f)) folded.set(f, item);
     }
+  }
+  for (const c of customList) {
+    if (byName.has(c.name)) continue; // le référentiel prime
+    const item = { name: c.name, type: 'custom', staple: false, units: c.units, rayon: c.rayon, custom: true };
+    byName.set(c.name, item);
+    docs.push({ name: c.name, labels: [normText(c.name)] });
+    const k = normText(c.name); if (!exact.has(k)) exact.set(k, item);
+    const f = foldKey(c.name); if (!folded.has(f)) folded.set(f, item);
   }
   const fuse = new Fuse(docs, { keys: ['labels'], threshold: 0.4, ignoreLocation: true, includeScore: true, minMatchCharLength: 2 });
   idx = { byName, exact, folded, foldList: [...folded], fuse };
@@ -119,7 +128,8 @@ export function suggestIngredients(prefix, limit = 8) {
 }
 function rankSuggestions(k, f, limit) {
   const out = [];
-  for (const [name, , , , aliases] of INGREDIENTS) {
+  const all = [...INGREDIENTS, ...customList.filter((c) => I().byName.get(c.name)?.custom).map((c) => [c.name, 'custom', 0, c.units, []])];
+  for (const [name, , , , aliases] of all) {
     let best = 9;
     for (const l of [name, ...aliases]) {
       const n = normText(l);
@@ -206,3 +216,18 @@ export function recipeHasIngredient(recipeIngredients, chip) {
   const q = normText(chip);
   return !!q && recipeIngredients.some((i) => normText(i.name).includes(q));
 }
+
+/** Les 5 rayons proposés pour classer un nouvel ingrédient. */
+export const RAYONS = ['Fruits & légumes', 'Viandes & poissons', 'Produits laitiers & œufs', 'Épicerie & féculents', 'Autres'];
+
+/** Déclare les ingrédients ajoutés par l'utilisateur (remplace la liste précédente). */
+export function registerCustomIngredients(list) {
+  customList = (list || [])
+    .filter((c) => c && c.name && RAYONS.includes(c.rayon))
+    .map((c) => ({ name: String(c.name).trim(), rayon: c.rayon, units: (c.units && c.units.length ? c.units : ['pièce']).slice(0, 3) }));
+  idx = null;
+  _cache.clear();
+}
+
+/** Nom brut d'une ligne des recettes d'origine (déjà rattaché au référentiel par la table de correspondance). */
+export const isKnownRecipeName = (name) => !!RECIPE_NAME_MAP[name];

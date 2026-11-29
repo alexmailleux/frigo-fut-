@@ -157,6 +157,21 @@ create table if not exists favorites (
   unique(family_id, recipe_id)
 );
 
+-- Idées vide-frigo ajoutées à la semaine (v0.5.1). Contrairement aux recettes,
+-- la même idée peut être ajoutée plusieurs fois : pas de contrainte unique.
+-- "items" = ingrédients retenus : [{ key, name, unit, qty }].
+-- ----------------------------------------------------------------------------
+create table if not exists week_ideas (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid references families(id) on delete cascade,
+  template_id text not null,
+  items jsonb not null default '[]'::jsonb,
+  added_by uuid references auth.users(id),
+  created_at timestamptz default now()
+);
+create index if not exists week_ideas_family_idx on week_ideas (family_id);
+alter table week_ideas replica identity full;
+
 -- ============================================================================
 -- Row Level Security : chacun ne voit/modifie que les données de sa famille
 -- ============================================================================
@@ -169,6 +184,7 @@ alter table custom_recipes enable row level security;
 alter table recipe_overrides enable row level security;
 alter table quantity_overrides enable row level security;
 alter table favorites enable row level security;
+alter table week_ideas enable row level security;
 
 -- Fonction utilitaire : renvoie l'id de famille de la personne connectée.
 -- SECURITY DEFINER est indispensable ici : sans ça, la policy "profiles_select"
@@ -246,6 +262,11 @@ create policy "favorites_family" on favorites for all
   using (family_id = my_family_id())
   with check (family_id = my_family_id());
 
+drop policy if exists "week_ideas_family" on week_ideas;
+create policy "week_ideas_family" on week_ideas for all
+  using (family_id = my_family_id())
+  with check (family_id = my_family_id());
+
 -- ============================================================================
 -- Fonction pour rejoindre une famille via son code d'invitation
 -- (SECURITY DEFINER : nécessaire pour pouvoir chercher le code sans exposer
@@ -281,7 +302,8 @@ declare
 begin
   foreach t in array array[
     'weekly_selections', 'list_overrides', 'fridge_items',
-    'custom_recipes', 'recipe_overrides', 'quantity_overrides', 'favorites'
+    'custom_recipes', 'recipe_overrides', 'quantity_overrides', 'favorites',
+    'week_ideas'
   ]
   loop
     if not exists (

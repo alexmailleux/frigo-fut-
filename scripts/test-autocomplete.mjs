@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, suggestIngredients } from '../js/ingredients-ref.js';
+assert.equal(canonicalName('carote'), 'Carotte');
+assert.equal(canonicalName('  zzqxw  '), 'zzqxw');
+assert.ok(suggestIngredients('chor').includes('Chorizo'));
+const u = unitOptionsFor('carotte'); assert.ok(u.length >= 1 && u.length <= 3 && !u.includes('l'), u.join());
+assert.equal(defaultUnitFor('carote'), unitOptionsFor('carotte')[0]);
+assert.ok(unitOptionsFor('zzqxw').includes('g'));
+assert.ok(unitOptionsFor('carotte', 'sachet').includes('sachet'));
+assert.equal(isNewIngredient('zzqxw'), true);
+assert.equal(isNewIngredient('carote'), false);
+console.log('autocomplete OK');

@@ -19,7 +19,7 @@
  */
 
 import { normalizeKey, isStapleIngredient, formatQty, categorizeIngredient } from './utils.js';
-import { resolveIngredient, getIngredient, templateAcceptsType } from './ingredients-ref.js';
+import { resolveIngredient, getIngredient, templateAcceptsType, canonicalName } from './ingredients-ref.js';
 
 export const MAX_IDEAS = 5;
 
@@ -169,7 +169,7 @@ export const ideasMethods = {
     return diff > 0 ? diff : 0;
   },
   addTemplateExtra() {
-    const name = this.extraName.trim();
+    const name = canonicalName(this.extraName);
     const qty = Number(this.extraQty);
     if (!name) { this.showToast("Indique le nom de l'ingrédient"); return; }
     if (!(qty > 0)) { this.showToast("Indique une quantité supérieure à 0"); return; }

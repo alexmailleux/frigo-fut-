@@ -1,0 +1,51 @@
+/**
+ * tri-logic.js — v0.5.3 (étape 3)
+ * Tris de l'interface. Logique pure, testable avec Node (scripts/test-tris.mjs).
+ */
+const RECIPE_CRITERIA = ['name', 'duration', 'difficulty'];
+const DIFFICULTY_RANK = { 'Facile': 0, 'Moyen': 1, 'Avancé': 2 };
+
+const byText = (a, b) => String(a).localeCompare(String(b), 'fr');
+const direction = (dir) => (dir === 'desc' ? 'desc' : 'asc');
+
+/** Choix mémorisés sur l'appareil : tout ce qui est absent ou abîmé revient au défaut. */
+export function cleanSortPrefs(raw) {
+  const recipes = raw?.recipes;
+  return {
+    recipes: {
+      by: RECIPE_CRITERIA.includes(recipes?.by) ? recipes.by : null,
+      dir: direction(recipes?.dir)
+    }
+  };
+}
+
+/**
+ * `list` est dans l'ordre de la bibliothèque : c'est le tri « Par défaut ».
+ * Priorités : favoris, puis (filtre Frigo) nombre d'ingrédients du Frigo, puis le tri choisi.
+ * Le sens ne s'applique qu'au tri choisi. À égalité de durée ou de difficulté : nom A→Z.
+ */
+export function sortRecipes(list, { by = null, dir = 'asc', fridgeCounts = null, favorites = [] } = {}) {
+  const sign = dir === 'desc' ? -1 : 1;
+  const title = (a, b) => byText(a.title, b.title);
+  let compare = null;
+  if (by === 'name') compare = (a, b) => sign * title(a, b);
+  else if (by === 'duration') {
+    compare = (a, b) => {
+      const x = Number(a.prepMinutes) || 0, y = Number(b.prepMinutes) || 0;
+      if (!x || !y) return (!x - !y) || title(a, b); // durée inconnue : à la fin dans les deux sens
+      return sign * (x - y) || title(a, b);
+    };
+  } else if (by === 'difficulty') {
+    const rank = (r) => DIFFICULTY_RANK[r.difficulty] ?? 1;
+    compare = (a, b) => sign * (rank(a) - rank(b)) || title(a, b);
+  }
+
+  let out = [...list];
+  if (compare) out.sort(compare);
+  else if (sign < 0) out.reverse();
+  // Array.sort est stable : chaque tri suivant garde l'ordre du précédent à égalité.
+  if (fridgeCounts) out.sort((a, b) => (fridgeCounts[b.id] || 0) - (fridgeCounts[a.id] || 0));
+  const favs = new Set(favorites);
+  if (favs.size) out.sort((a, b) => favs.has(b.id) - favs.has(a.id));
+  return out;
+}

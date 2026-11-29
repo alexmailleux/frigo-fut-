@@ -748,6 +748,11 @@ label.field-label {
   white-space: nowrap;
 }
 .filter-toggle-btn .caret { font-size: 10px; color: var(--text-faint); }
+/* v0.5.3 : sens du tri, à côté du menu (même hauteur que ses voisins) */
+.filter-actions-row { margin-bottom: 10px; }
+.filter-actions-row .dropdown-wrap { margin-bottom: 0; }
+.filter-actions-row .filter-toggle-btn { height: 42px; }
+.sort-dir-btn { min-width: 44px; font-size: 16px; }
 .filter-grid-2x2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

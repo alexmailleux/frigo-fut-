@@ -9,7 +9,8 @@ import {
   DISCRETE_UNITS,
 } from './utils.js';
 import Fuse from 'fuse.js';
-import { createStore } from './store.js';
+import { createStore, loadSortPrefs, saveSortPrefs } from './store.js';
+import { sortRecipes, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
@@ -78,7 +79,8 @@ const app = Vue.createApp({
       mealTypeMatchMode: "any",
       tagsMatchMode: "any",
       filtersOpen: false,
-      sortBy: null, // null | 'name' | 'duration' | 'difficulty'
+      sortBy: cleanSortPrefs(loadSortPrefs()).recipes.by, // null | 'name' | 'duration' | 'difficulty'
+      sortDir: cleanSortPrefs(loadSortPrefs()).recipes.dir, // 'asc' | 'desc'
       prepMinMinutes: 0,
       prepMaxMinutes: 90,
       ingredientFilterList: [],
@@ -308,25 +310,13 @@ const app = Vue.createApp({
         });
       }
 
-      if (this.showFridgeOnly) {
-        // Le tri "Frigo" prime : celles qui utilisent le plus d'ingrédients
-        // du Frigo d'abord.
-        list = [...list].sort((a, b) => (this.fridgeMatchCounts[b.id] || 0) - (this.fridgeMatchCounts[a.id] || 0));
-      } else if (this.sortBy === "name") {
-        list = [...list].sort((a, b) => a.title.localeCompare(b.title, "fr"));
-      } else if (this.sortBy === "duration") {
-        list = [...list].sort((a, b) => (a.prepMinutes || 999) - (b.prepMinutes || 999));
-      } else if (this.sortBy === "difficulty") {
-        const order = { "Facile": 0, "Moyen": 1, "Avancé": 2 };
-        list = [...list].sort((a, b) => (order[a.difficulty] ?? 1) - (order[b.difficulty] ?? 1));
-      }
-
-      // Les favoris remontent toujours en tête, sans casser l'ordre choisi par ailleurs.
-      const favSet = new Set(this.favoriteRecipeIds);
-      if (favSet.size) {
-        list = [...list].sort((a, b) => (favSet.has(b.id) ? 1 : 0) - (favSet.has(a.id) ? 1 : 0));
-      }
-      return list;
+      // Favoris en haut ; avec le filtre Frigo, puis le plus d'ingrédients du Frigo ; puis le tri choisi.
+      return sortRecipes(list, {
+        by: this.sortBy,
+        dir: this.sortDir,
+        fridgeCounts: this.showFridgeOnly ? this.fridgeMatchCounts : null,
+        favorites: this.favoriteRecipeIds
+      });
     },
     openRecipe_() {
       return this.openRecipeId ? this.recipeById(this.openRecipeId) : null;
@@ -527,7 +517,16 @@ const app = Vue.createApp({
     toggleVideFrigo() { this.videFrigoOpen = !this.videFrigoOpen; },
     setSortBy(val) {
       this.sortBy = val;
+      this.rememberSorts();
       this.closeDropdown();
+    },
+    toggleSortDir() {
+      this.sortDir = this.sortDir === "asc" ? "desc" : "asc";
+      this.rememberSorts();
+    },
+    // Le choix de tri reste sur cet appareil (il n'est pas partagé par le foyer).
+    rememberSorts() {
+      saveSortPrefs({ recipes: { by: this.sortBy, dir: this.sortDir } });
     },
     toggleFiltersOpen() { this.filtersOpen = !this.filtersOpen; },
     onPrepMinInput(e) {

@@ -67,6 +67,7 @@ const app = Vue.createApp({
       videFrigoOpen: true,
       openTemplateId: null,
       recipeSearchQuery: "",
+      recipeNameFocused: false,
       selectedProteins: [],
       selectedOrigins: [],
       selectedMealTypes: [],
@@ -201,6 +202,17 @@ const app = Vue.createApp({
       const q = this.ingredientInput.trim();
       if (!q) return [];
       return suggestIngredients(q, 10).filter(n => !this.ingredientFilterList.includes(n)).slice(0, 8);
+    },
+    recipeNameSuggestions() {
+      const raw = this.recipeSearchQuery.trim();
+      const q = normText(raw);
+      if (!q) return [];
+      const titles = this.allRecipes.map(r => r.title);
+      if (titles.some(t => normText(t) === q)) return [];
+      const direct = titles.filter(t => normText(t).includes(q));
+      if (direct.length) return direct.slice(0, 6);
+      const fuse = new Fuse(titles, { threshold: 0.35, ignoreLocation: true, minMatchCharLength: 3 });
+      return fuse.search(raw, { limit: 6 }).map(x => x.item);
     },
     filtersButtonCount() {
       return this.activeFilterChips.length + (this.prepMinMinutes > 0 || this.prepMaxMinutes < PREP_SLIDER_MAX ? 1 : 0);
@@ -546,6 +558,8 @@ const app = Vue.createApp({
       this.ingredientInput = "";
       this.ingredientInputFocused = false;
     },
+    selectRecipeName(t) { this.recipeSearchQuery = t; this.recipeNameFocused = false; },
+    onRecipeNameBlur() { setTimeout(() => { this.recipeNameFocused = false; }, 150); },
     onIngredientFocus() { this.ingredientInputFocused = true; },
     onIngredientBlur() { setTimeout(() => { this.ingredientInputFocused = false; }, 150); },
     removeIngredientFilter(i) { this.ingredientFilterList.splice(i, 1); },

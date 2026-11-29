@@ -101,7 +101,7 @@ export function returnEntry(fridgeItem, name, id) {
  */
 export function needsToResurface(before, after, keys, fridge) {
   const wanted = new Set(keys);
-  const previous = new Map(before.map((n) => [n.key, n.totalQty]));
+  const previous = new Map(before.filter((n) => !n.isStaple).map((n) => [n.key, n.totalQty]));
   const unhide = [];
   const resetQty = [];
   for (const n of after) {

@@ -2,7 +2,6 @@ import { RECIPES } from './recipes-data.js';
 import {
   normalizeKey,
   scaledQty,
-  isStapleIngredient,
   categorizeIngredient,
   roundForBuying,
   formatQty,
@@ -12,6 +11,7 @@ import {
 import Fuse from 'fuse.js';
 import { createStore } from './store.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
+import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
@@ -160,11 +160,13 @@ const app = Vue.createApp({
     },
 
     allRecipes() {
+      void this.customIngredients; // les noms unifiés dépendent du référentiel complété
       const base = RECIPES.map(r => {
         const ov = this.recipeOverrides[r.id];
         return ov ? { ...r, ...ov, id: r.id, isCustom: false, hasOverride: true } : r;
       });
-      return [...base, ...this.customRecipes];
+      // v0.5.3 : point de passage unique, un seul nom par ingrédient (libellé d'origine dans `label`)
+      return [...base, ...this.customRecipes].map(normalizeRecipe);
     },
     prepSliderMax() { return PREP_SLIDER_MAX; },
     allTagsLibrary() {
@@ -245,14 +247,11 @@ const app = Vue.createApp({
     fridgeMatchCounts() {
       const map = {};
       if (!this.fridgeItemsList.length) return map;
-      const fridgeNames = this.fridgeItemsList.map(i => i.name.toLowerCase());
+      const fridgeNames = this.fridgeItemsList.map(i => i.name);
       for (const recipe of this.allRecipes) {
         let count = 0;
         for (const fn of fridgeNames) {
-          const hit = recipe.ingredients.some(ing => {
-            const n = ing.name.toLowerCase();
-            return n.includes(fn) || fn.includes(n);
-          });
+          const hit = recipe.ingredients.some(ing => namesOverlap(fn, ing.name));
           if (hit) count++;
         }
         if (count > 0) map[recipe.id] = count;
@@ -334,8 +333,9 @@ const app = Vue.createApp({
       if (!this.openRecipe_) return [];
       return this.openRecipe_.ingredients.map(ing => ({
         name: ing.name,
+        label: ing.label,
         unit: ing.unit,
-        isStaple: isStapleIngredient(ing),
+        isStaple: isBasicLine(ing.label, ing.unit),
         qty: scaledQty(ing, this.modalServings, this.openRecipe_.baseServings)
       }));
     },
@@ -355,11 +355,7 @@ const app = Vue.createApp({
             covered: ing.qty != null && exact.qty >= ing.qty
           };
         }
-        const n = ing.name.toLowerCase();
-        const fuzzy = this.fridgeItemsList.find(f => {
-          const fn = f.name.toLowerCase();
-          return fn.includes(n) || n.includes(fn);
-        });
+        const fuzzy = this.fridgeItemsList.find(f => namesOverlap(f.name, ing.name));
         if (fuzzy) {
           return { ...ing, hasFridge: true, fridgeExact: false, fridgeQty: fuzzy.qty, fridgeUnit: fuzzy.unit, covered: false };
         }
@@ -368,27 +364,14 @@ const app = Vue.createApp({
     },
 
     aggregatedIngredients() {
+      void this.customIngredients; // les noms et les basiques dépendent du référentiel complété
+      const selections = this.weekSelections
+        .map(sel => ({ recipe: this.recipeById(sel.recipeId), servings: sel.servings }))
+        .filter(sel => sel.recipe);
+      const needs = aggregateRecipeLines(selections);
+      // une idée s'ajoute à la ligne « à acheter », jamais à une ligne basique
       const map = {};
-      for (const sel of this.weekSelections) {
-        const recipe = this.recipeById(sel.recipeId);
-        if (!recipe) continue;
-        for (const ing of recipe.ingredients) {
-          const key = normalizeKey(ing.name, ing.unit);
-          const qty = scaledQty(ing, sel.servings, recipe.baseServings);
-          if (!map[key]) {
-            map[key] = {
-              key, name: ing.name, unit: ing.unit,
-              totalQty: 0, isAuGout: ing.unit === "au-gout",
-              isStaple: isStapleIngredient(ing),
-              sources: []
-            };
-          }
-          if (qty !== null) map[key].totalQty += qty;
-          if (!map[key].sources.some(s => s.recipeId === recipe.id)) {
-            map[key].sources.push({ recipeId: recipe.id, recipeTitle: recipe.title });
-          }
-        }
-      }
+      for (const n of needs) if (!n.isStaple) map[n.key] = n;
       // Idées vide-frigo de la semaine : seul ce qui dépasse le Frigo finira
       // dans la liste (la soustraction du stock est faite dans shoppingListRaw).
       for (const c of ideaContributions(this.weekIdeas)) {
@@ -403,7 +386,7 @@ const app = Vue.createApp({
           map[c.key].sources.push(c.source);
         }
       }
-      return Object.values(map);
+      return [...needs.filter(n => n.isStaple), ...Object.values(map)];
     },
     // Soustrait d'abord le stock réel du Frigo du besoin total des recettes ;
     // seul ce qui manque réellement est proposé à l'achat. Si le Frigo
@@ -472,7 +455,7 @@ const app = Vue.createApp({
       void this.customIngredients; // se recalcule quand un ingrédient est ajouté
       if (!this.fridgeItemsList.length) return [];
       // v0.5.2 : on compte les TYPES d'ingrédients utiles au gabarit (et non plus les rayons entiers)
-      const usable = this.fridgeItemsList.filter(i => !isStapleIngredient({ name: i.name, unit: i.unit, qty: i.qty, staple: false }));
+      const usable = this.fridgeItemsList.filter(i => !isBasicLine(i.name, i.unit));
       return FRIDGE_TEMPLATES
         .map(tpl => ({ ...tpl, matchCount: new Set(usable.map(i => templateFitKey(tpl, i)).filter(Boolean)).size }))
         .filter(tpl => tpl.matchCount > 0)
@@ -493,7 +476,7 @@ const app = Vue.createApp({
         .map(g => ({
           category: g.name,
           // les basiques (sel, huile, épices…) sont exclus de la sélection
-          items: g.items.filter(i => !isStapleIngredient({ name: i.name, unit: i.unit, qty: i.qty, staple: false }) && templateFitKey(tpl, i))
+          items: g.items.filter(i => !isBasicLine(i.name, i.unit) && templateFitKey(tpl, i))
         }))
         .filter(g => g.items.length);
     }
@@ -1177,7 +1160,7 @@ const app = Vue.createApp({
       try {
         const touchedKeys = [];
         for (const ing of recipe.ingredients) {
-          if (isStapleIngredient(ing)) continue;
+          if (isBasicLine(ing.label, ing.unit)) continue;
           const key = normalizeKey(ing.name, ing.unit);
           const qty = scaledQty(ing, sel.servings, recipe.baseServings);
           if (qty) { await this.store.subtractFromFridge(key, qty); touchedKeys.push(key); }
@@ -1270,7 +1253,8 @@ const app = Vue.createApp({
         title: r.title, subtitle: r.subtitle || "", baseServings: r.baseServings,
         prepMinutes: r.prepMinutes, difficulty: r.difficulty || "Facile", kcal: r.kcal,
         tags: [...(r.tags || [])], emoji: r.emoji, sourceUrl: r.sourceUrl || r.url || null,
-        ingredients: r.ingredients.map(i => ({ ...i })),
+        // la fiche s'édite avec son texte d'origine
+        ingredients: r.ingredients.map(({ label, ...i }) => ({ ...i, name: label || i.name })),
         steps: [...r.steps]
       };
       this.editingRecipeId = id;

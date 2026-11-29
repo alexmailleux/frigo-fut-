@@ -4,7 +4,7 @@
  * Toutes les unités et les noms passent par le référentiel (ingredients-ref.js).
  */
 import { normalizeKey } from './utils.js';
-import { unitOptionsFor, defaultUnitFor, normText } from './ingredients-ref.js';
+import { unitOptionsFor, defaultUnitFor, normText, canonicalName } from './ingredients-ref.js';
 
 /** Quantité facultative : vide -> null ; sinon un nombre strictement positif. */
 export function parseOptionalQty(raw) {
@@ -42,4 +42,75 @@ export function resolvePurchase(item, name) {
   }
   const unit = item.unit || baseUnit(name);
   return { key: normalizeKey(name, unit), name, unit, qty: item.buyQty ?? 0 };
+}
+
+const round2 = (n) => Math.round(n * 100) / 100;
+// null = « quantité non précisée » : elle n'enlève rien à l'autre part.
+const addQty = (a, b) => (a === null ? b : b === null ? a : round2(a + b));
+// Identité d'une ligne de courses : ingrédient du référentiel + unité (« Carottes » = « Carotte »).
+const identity = (name, unit) => normalizeKey(canonicalName(name), unit);
+
+/**
+ * Une seule ligne par ingrédient + unité : les ajouts à la main (saisie ou retour du Frigo)
+ * s'additionnent à la ligne calculée depuis les recettes. L'addition est faite à l'affichage :
+ * retirer une recette ne supprime donc jamais ce qui a été ajouté à la main.
+ * La ligne calculée garde sa clé (c'est elle que le Frigo soustrait) ; deux lignes calculées
+ * ne sont jamais fusionnées entre elles.
+ */
+export function mergeShoppingLines(derivedLines, manualRows) {
+  const lines = derivedLines.map((d) => ({
+    ...d, derivedKey: d.key, derivedQty: d.buyQty, manualIds: [], manualQty: null, isManual: false
+  }));
+  for (const m of manualRows) {
+    const unit = m.unit || baseUnit(m.name);
+    const exact = normalizeKey(m.name, unit);
+    const id = identity(m.name, unit);
+    let line = lines.find((l) => l.derivedKey === exact)
+      || lines.find((l) => identity(l.name, l.unit || baseUnit(l.name)) === id);
+    if (!line) {
+      line = {
+        key: id, derivedKey: null, derivedQty: null, name: m.name, unit: m.unit || '', buyQty: null,
+        manualIds: [], manualQty: null, isManual: true, isAuGout: !m.unit, sources: []
+      };
+      lines.push(line);
+    }
+    const qty = m.qty === null || m.qty === undefined || m.qty === '' ? null : Number(m.qty);
+    line.manualIds.push(m.id);
+    line.manualQty = addQty(line.manualQty, qty);
+    line.buyQty = addQty(line.buyQty, qty);
+    if (line.isManual && m.unit) { line.unit = m.unit; line.isAuGout = false; }
+  }
+  return lines;
+}
+
+/** ✏️ sur une ligne mélangée : la part ajoutée à la main est conservée jusqu'au nouveau total. */
+export function splitEditedTotal(total, manualQty) {
+  const manual = Math.min(manualQty || 0, total);
+  return { manualQty: manual, derivedQty: round2(total - manual) };
+}
+
+/** ↩ : la ligne à ajouter aux courses pour un article du Frigo (quantité 0 = non précisée). */
+export function returnEntry(fridgeItem, name, id) {
+  return { id, name, unit: fridgeItem.unit || baseUnit(name), qty: fridgeItem.qty > 0 ? fridgeItem.qty : null };
+}
+
+/**
+ * Après l'ajout d'une recette ou une hausse des portions. `before` / `after` : besoins agrégés.
+ * unhide : ingrédients concernés que le stock ne couvre pas (ils doivent réapparaître) ;
+ * resetQty : parmi eux, ceux dont le besoin a augmenté (une quantité fixée à la main est périmée).
+ */
+export function needsToResurface(before, after, keys, fridge) {
+  const wanted = new Set(keys);
+  const previous = new Map(before.map((n) => [n.key, n.totalQty]));
+  const unhide = [];
+  const resetQty = [];
+  for (const n of after) {
+    if (!wanted.has(n.key) || n.isStaple) continue;
+    const stock = fridge[n.key];
+    const missing = n.isAuGout ? !stock : round2(n.totalQty - (stock ? stock.qty : 0)) > 0;
+    if (!missing) continue;
+    unhide.push(n.key);
+    if (!n.isAuGout && n.totalQty > (previous.get(n.key) || 0)) resetQty.push(n.key);
+  }
+  return { unhide, resetQty };
 }

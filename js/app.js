@@ -10,6 +10,7 @@ import {
   DISCRETE_UNITS,
 } from './utils.js';
 import { createStore } from './store.js';
+import { FRIDGE_TEMPLATES, MAX_IDEAS, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
 const PREP_SLIDER_MAX = 90;
@@ -31,40 +32,10 @@ const ORIGIN_TAGS = [
   "Chinoise", "Coréenne", "Africaine", "Mexicain", "Arménien", "Créole"
 ];
 
-// Gabarits fourre-tout : des idées improvisées toujours disponibles, pour
-// les combinaisons de restes qu'aucune des 127 recettes ne couvre bien.
-// "suits" référence les rayons (mêmes noms que categorizeIngredient) que
-// ce gabarit sait exploiter.
-const FRIDGE_TEMPLATES = [
-  { id: "tpl-soupe", emoji: "🍲", title: "Soupe improvisée",
-    method: "Fais revenir les légumes du Frigo, couvre d'eau ou de bouillon, laisse mijoter 20 min, mixe (ou pas). Assaisonne selon ton goût.",
-    suits: ["Fruits & légumes"] },
-  { id: "tpl-poelee", emoji: "🥘", title: "Poêlée du Frigo",
-    method: "Coupe tout en petits morceaux, fais revenir à la poêle avec un filet d'huile, ajoute les protéines en dernier pour qu'elles ne soient pas trop cuites.",
-    suits: ["Fruits & légumes", "Viandes & poissons"] },
-  { id: "tpl-salade", emoji: "🥗", title: "Salade composée maison",
-    method: "Mélange les crudités et restes cuits froids, ajoute une protéine (œuf, poulet, fromage), assaisonne d'une vinaigrette maison.",
-    suits: ["Fruits & légumes", "Viandes & poissons", "Produits laitiers & œufs"] },
-  { id: "tpl-omelette", emoji: "🍳", title: "Omelette ou quiche vide-frigo",
-    method: "Bats des œufs, incorpore tes restes de légumes/fromage/viande coupés petit, cuis à la poêle ou au four dans un moule à tarte (avec ou sans pâte).",
-    suits: ["Produits laitiers & œufs", "Fruits & légumes", "Viandes & poissons"] },
-  { id: "tpl-wok", emoji: "🥡", title: "Wok minute",
-    method: "Coupe tout en lamelles, saisis à feu vif dans un wok ou une grande poêle avec un peu d'huile, sauce soja et gingembre si tu en as.",
-    suits: ["Fruits & légumes", "Viandes & poissons"] },
-  { id: "tpl-gratin", emoji: "🧀", title: "Gratin vide-frigo",
-    method: "Dispose tes restes de légumes/féculents dans un plat, nappe de béchamel ou de crème, parsème de fromage râpé, enfourne 20-25 min à 200°C.",
-    suits: ["Fruits & légumes", "Épicerie & féculents", "Produits laitiers & œufs"] },
-  { id: "tpl-bouillon", emoji: "🍜", title: "Bouillon + nouilles",
-    method: "Porte un bouillon à ébullition, ajoute des nouilles, puis tes restes de légumes et de viande coupés fin en fin de cuisson.",
-    suits: ["Épicerie & féculents", "Fruits & légumes", "Viandes & poissons"] },
-  { id: "tpl-julienne", emoji: "🥕", title: "Julienne de légumes sautée",
-    method: "Coupe tes légumes en fins bâtonnets, fais-les sauter rapidement à la poêle avec un filet d'huile d'olive, sers en accompagnement ou avec des céréales.",
-    suits: ["Fruits & légumes"] }
-];
-
 const app = Vue.createApp({
   data() {
     return {
+      ...ideasData(),
       booted: false,
       store: null,
       storeMode: "local", // 'local' | 'supabase'
@@ -156,6 +127,7 @@ const app = Vue.createApp({
   },
 
   computed: {
+    ...ideasComputed,
     initials() {
       if (!this.profile) return "?";
       const a = (this.profile.first_name || "?")[0] || "";
@@ -385,6 +357,20 @@ const app = Vue.createApp({
           }
         }
       }
+      // Idées vide-frigo de la semaine : seul ce qui dépasse le Frigo finira
+      // dans la liste (la soustraction du stock est faite dans shoppingListRaw).
+      for (const c of ideaContributions(this.weekIdeas)) {
+        if (!map[c.key]) {
+          map[c.key] = {
+            key: c.key, name: c.name, unit: c.unit,
+            totalQty: 0, isAuGout: false, isStaple: false, sources: []
+          };
+        }
+        map[c.key].totalQty += c.qty;
+        if (!map[c.key].sources.some(s => s.recipeId === c.source.recipeId)) {
+          map[c.key].sources.push(c.source);
+        }
+      }
       return Object.values(map);
     },
     // Soustrait d'abord le stock réel du Frigo du besoin total des recettes ;
@@ -457,7 +443,7 @@ const app = Vue.createApp({
         .map(tpl => ({ ...tpl, matchCount: tpl.suits.filter(c => presentCats.has(c)).length }))
         .filter(tpl => tpl.matchCount > 0)
         .sort((a, b) => b.matchCount - a.matchCount)
-        .slice(0, 3);
+        .slice(0, MAX_IDEAS);
     },
     // Détail de l'idée vide-frigo actuellement ouverte dans la modale.
     openTemplate_() {
@@ -474,11 +460,17 @@ const app = Vue.createApp({
       const suits = new Set(this.openTemplate_.suits);
       return this.fridgeGrouped
         .filter(g => suits.has(g.name))
-        .map(g => ({ category: g.name, items: g.items }));
+        .map(g => ({
+          category: g.name,
+          // les basiques (sel, huile, épices…) sont exclus de la sélection
+          items: g.items.filter(i => !isStapleIngredient({ name: i.name, unit: i.unit, qty: i.qty, staple: false }))
+        }))
+        .filter(g => g.items.length);
     }
   },
 
   methods: {
+    ...ideasMethods,
     // ---------------------------------------------------------------- utils
     recipeById(id) { return this.allRecipes.find(r => r.id === id); },
     recipeIndex(id) { return this.allRecipes.findIndex(r => r.id === id); },
@@ -518,8 +510,6 @@ const app = Vue.createApp({
     },
     toggleFridgeOnly() { this.showFridgeOnly = !this.showFridgeOnly; },
     toggleVideFrigo() { this.videFrigoOpen = !this.videFrigoOpen; },
-    openTemplateDetail(id) { this.openTemplateId = id; },
-    closeTemplateDetail() { this.openTemplateId = null; },
     setSortBy(val) {
       this.sortBy = val;
       this.closeDropdown();
@@ -713,7 +703,8 @@ const app = Vue.createApp({
       await Promise.all([this.refreshCustomRecipes(), this.refreshRecipeOverrides()]);
       await Promise.all([
         this.refreshWeekSelections(), this.refreshOverrides(),
-        this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites()
+        this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites(),
+        this.refreshWeekIdeas()
       ]);
     },
     subscribeRealtime() {
@@ -751,6 +742,7 @@ const app = Vue.createApp({
       this.session = null; this.profile = null; this.family = null; this.familyMembers = [];
       this.weekSelections = []; this.overrides = { removed: [], manual: [] }; this.customRecipes = [];
       this.fridgeItems = {};
+      this.weekIdeas = [];
     },
 
     // ---------------------------------------------------------------- profile

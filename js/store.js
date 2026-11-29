@@ -16,6 +16,7 @@ import {
   roundForBuying,
   isStapleIngredient,
   categorizeIngredient,
+  uid,
 } from './utils.js';
 
 const LS_KEYS = {
@@ -26,7 +27,8 @@ const LS_KEYS = {
   customRecipes: "repas_local_custom_recipes",
   recipeOverrides: "repas_local_recipe_overrides",
   quantityOverrides: "repas_local_quantity_overrides",
-  favorites: "repas_local_favorites"
+  favorites: "repas_local_favorites",
+  weekIdeas: "repas_local_week_ideas"
 };
 
 function lsGet(key, fallback) {
@@ -83,6 +85,21 @@ const LocalStore = {
     let list = lsGet(LS_KEYS.weekSelections, []);
     list = list.filter(s => s.recipeId !== recipeId);
     lsSet(LS_KEYS.weekSelections, list);
+    return list;
+  },
+
+  async getWeekIdeas() {
+    return lsGet(LS_KEYS.weekIdeas, []);
+  },
+  async addWeekIdea(templateId, items) {
+    const list = lsGet(LS_KEYS.weekIdeas, []);
+    list.push({ id: "idea-" + uid(), templateId, items });
+    lsSet(LS_KEYS.weekIdeas, list);
+    return list;
+  },
+  async removeWeekIdea(id) {
+    const list = lsGet(LS_KEYS.weekIdeas, []).filter(i => i.id !== id);
+    lsSet(LS_KEYS.weekIdeas, list);
     return list;
   },
 
@@ -394,6 +411,27 @@ function makeSupaStore(client) {
       return this.getWeekSelections();
     },
 
+    async getWeekIdeas() {
+      if (!currentFamilyId) return [];
+      const { data, error } = await client.from("week_ideas").select("*")
+        .eq("family_id", currentFamilyId).order("created_at", { ascending: true });
+      if (error) return [];
+      return data.map(d => ({ id: d.id, templateId: d.template_id, items: d.items || [] }));
+    },
+    async addWeekIdea(templateId, items) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { error } = await client.from("week_ideas").insert({
+        family_id: currentFamilyId, template_id: templateId, items, added_by: currentUserId
+      });
+      if (error) throw error;
+      return this.getWeekIdeas();
+    },
+    async removeWeekIdea(id) {
+      if (!currentFamilyId) return [];
+      await client.from("week_ideas").delete().eq("family_id", currentFamilyId).eq("id", id);
+      return this.getWeekIdeas();
+    },
+
     async getOverrides() {
       if (!currentFamilyId) return { removed: [], manual: [] };
       const { data, error } = await client.from("list_overrides").select("*").eq("family_id", currentFamilyId);
@@ -626,6 +664,7 @@ function makeSupaStore(client) {
       if (!currentFamilyId) return () => {};
       const channel = client.channel("family-" + currentFamilyId)
         .on("postgres_changes", { event: "*", schema: "public", table: "weekly_selections", filter: `family_id=eq.${currentFamilyId}` }, callback)
+        .on("postgres_changes", { event: "*", schema: "public", table: "week_ideas", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .on("postgres_changes", { event: "*", schema: "public", table: "list_overrides", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .on("postgres_changes", { event: "*", schema: "public", table: "fridge_items", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .on("postgres_changes", { event: "*", schema: "public", table: "custom_recipes", filter: `family_id=eq.${currentFamilyId}` }, callback)

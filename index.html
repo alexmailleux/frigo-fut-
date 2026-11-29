@@ -98,7 +98,7 @@
     <header class="app-header">
       <div class="brand"><span class="logo-dot">🍽️</span> Frigo Futé</div>
       <div class="header-right">
-        <div class="week-pill">{{ weekSelections.length }} recette{{ weekSelections.length>1?'s':'' }} cette semaine</div>
+        <div class="week-pill">{{ weekCount }} recette{{ weekCount>1?'s':'' }} cette semaine</div>
         <button class="header-account-btn" :class="{active: activeTab==='compte'}" @click="activeTab='compte'" title="Mon compte">👤</button>
       </div>
     </header>
@@ -310,10 +310,10 @@
       <section v-show="activeTab==='masemaine'">
         <div class="section-title" style="margin-top:0;">
           <h2>Ma semaine</h2>
-          <span class="count">{{ weekSelections.length }} recette{{ weekSelections.length>1?'s':'' }}</span>
+          <span class="count">{{ weekCount }} recette{{ weekCount>1?'s':'' }}</span>
         </div>
 
-        <div v-if="weekSelections.length===0" class="empty-state">
+        <div v-if="weekCount===0" class="empty-state">
           <span class="emoji">🗓️</span>
           <h3>Aucune recette prévue</h3>
           <p>Va dans l'onglet Recettes pour en choisir pour la semaine.</p>
@@ -329,6 +329,15 @@
             </div>
             <button class="btn btn-secondary btn-sm" @click.stop="markRecipeCooked(sel.recipeId)" title="Déduire les ingrédients du Frigo et retirer de la semaine">🍳 Cuisiné</button>
             <button class="remove-x" @click.stop="quickRemoveFromWeek(sel.recipeId)">✕</button>
+          </li>
+          <li v-for="idea in weekIdeas" :key="idea.id" class="list-item">
+            <div style="font-size:22px;">{{ ideaEmoji(idea) }}</div>
+            <div class="item-body">
+              <div class="item-name">{{ ideaTitle(idea) }}</div>
+              <div class="item-qty">{{ ideaSummary(idea) }}</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" @click.stop="markIdeaCooked(idea.id)" title="Déduire les ingrédients du Frigo et retirer de la semaine">🍳 Cuisiné</button>
+            <button class="remove-x" @click.stop="quickRemoveIdea(idea.id)">✕</button>
           </li>
         </ul>
       </section>
@@ -539,7 +548,7 @@
       </button>
       <button class="tab-btn" :class="{active: activeTab==='masemaine'}" @click="activeTab='masemaine'">
         <span class="tab-icon">🗓️</span> Ma semaine
-        <span v-if="weekSelections.length" class="badge">{{ weekSelections.length }}</span>
+        <span v-if="weekCount" class="badge">{{ weekCount }}</span>
       </button>
       <button class="tab-btn" :class="{active: activeTab==='courses'}" @click="activeTab='courses'">
         <span class="tab-icon">🛒</span> Courses
@@ -564,17 +573,59 @@
           <h3>{{ openTemplate_?.title }}</h3>
           <p>{{ openTemplate_?.method }}</p>
 
-          <div v-if="openTemplateMatchedItems.length" style="text-align:left;margin-top:14px;">
-            <h4 style="font-size:12.5px;text-transform:uppercase;color:var(--text-light);margin-bottom:6px;">Dans ton Frigo</h4>
-            <div v-for="grp in openTemplateMatchedItems" :key="grp.category" style="margin-bottom:10px;">
-              <div style="font-size:11.5px;font-weight:800;color:var(--teal-dark);margin-bottom:4px;">{{ grp.category }}</div>
-              <div class="filter-chips wrap">
-                <span v-for="item in grp.items" :key="item.name" class="tag tag-teal">{{ item.name }}</span>
+          <div class="idea-scroll">
+            <div v-for="grp in openTemplateMatchedItems" :key="grp.category" class="idea-group">
+              <div class="idea-group-title">{{ grp.category }}</div>
+              <div v-for="item in grp.items" :key="item.key" class="idea-row" :class="{checked: templateItemChecked(item.key)}">
+                <label class="idea-check">
+                  <input type="checkbox" :checked="templateItemChecked(item.key)" @change="toggleTemplateItem(item)" />
+                  <span class="idea-name">{{ item.name }}</span>
+                  <span class="idea-stock">{{ qtyText(item.qty, item.unit) }} au Frigo</span>
+                </label>
+                <div v-if="templateItemChecked(item.key)" class="idea-qty">
+                  <span class="text-light">Quantité utilisée</span>
+                  <input class="input" type="number" min="0" step="any" v-model="templateSel[item.key].qty" />
+                  <span class="text-light">{{ item.unit }}</span>
+                </div>
+                <div v-if="templateShortfall(item) > 0" class="idea-warn">
+                  ⚠️ Il en manquera {{ qtyText(templateShortfall(item), item.unit) }} : ajouté à ta liste de courses.
+                </div>
+              </div>
+            </div>
+            <p v-if="!openTemplateMatchedItems.length" class="text-light" style="font-size:12.5px;">
+              Rien au Frigo pour ce type de plat. Ajoute tes ingrédients ci-dessous.
+            </p>
+
+            <div class="idea-group">
+              <div class="idea-group-title">Ajouter un ingrédient à acheter</div>
+              <div v-for="(ex,i) in templateExtras" :key="ex.key" class="idea-row checked">
+                <div class="idea-check">
+                  <span class="idea-name">{{ ex.name }}</span>
+                  <span class="idea-stock">{{ qtyText(ex.qty, ex.unit) }} · à acheter</span>
+                  <button class="remove-x" @click="removeTemplateExtra(i)">✕</button>
+                </div>
+              </div>
+              <div class="idea-extra-form">
+                <input class="input" style="flex:2;min-width:0;" v-model="extraName" @keyup.enter="addTemplateExtra" placeholder="Ingrédient" />
+                <input class="input" style="flex:1;min-width:0;" type="number" min="0" step="any" v-model="extraQty" @keyup.enter="addTemplateExtra" placeholder="Qté" />
+                <select class="input" style="flex:1;min-width:0;" v-model="extraUnit">
+                  <option value="g">g</option><option value="kg">kg</option>
+                  <option value="ml">ml</option><option value="l">l</option>
+                  <option value="cs">cs</option><option value="cc">cc</option>
+                  <option value="pièce">pièce</option><option value="gousse">gousse</option>
+                  <option value="sachet">sachet</option><option value="bouquet">bouquet</option>
+                  <option value="branche">branche</option><option value="boîte">boîte</option>
+                </select>
+                <button class="btn btn-secondary btn-sm" @click="addTemplateExtra">+</button>
               </div>
             </div>
           </div>
 
-          <button class="btn btn-primary btn-block mt-16" @click="closeTemplateDetail">Fermer</button>
+          <button class="btn btn-primary btn-block mt-16" :disabled="templateSelectedCount===0" @click="addIdeaToWeek">
+            Ajouter à ma semaine<span v-if="templateSelectedCount"> ({{ templateSelectedCount }})</span>
+          </button>
+          <p class="text-light" style="font-size:11.5px;margin-top:6px;">Le Frigo sera mis à jour quand tu marqueras l'idée « Cuisiné ».</p>
+          <button class="link-btn mt-8" @click="closeTemplateDetail">Fermer</button>
         </div>
       </div>
     </div>

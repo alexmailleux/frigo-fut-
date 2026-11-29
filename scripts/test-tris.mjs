@@ -1,6 +1,6 @@
 // node scripts/test-tris.mjs — tris des recettes, des courses et du Frigo
 import assert from 'node:assert/strict';
-import { sortRecipes, cleanSortPrefs } from '../js/tri-logic.js';
+import { sortRecipes, sortGroups, cleanSortPrefs } from '../js/tri-logic.js';
 
 const failures = [];
 const t = (label, fn) => { try { fn(); } catch (e) { failures.push(label + ' : ' + e.message.split('\n').slice(0, 6).join(' ')); } };
@@ -28,6 +28,26 @@ t('préférences absentes ou abîmées : valeurs par défaut', () => {
     assert.deepEqual(cleanSortPrefs(bad).recipes, { by: null, dir: 'asc' });
 });
 t('préférences valides conservées', () => assert.deepEqual(cleanSortPrefs({ recipes: { by: 'duration', dir: 'desc' } }).recipes, { by: 'duration', dir: 'desc' }));
+
+
+// Courses et Frigo
+const G = (name, ...items) => ({ name, items: items.map((n) => ({ name: n })) });
+const groups = [G('Fruits & légumes', 'Poireau', 'Échalote', 'Ail'), G('Autres', 'Zeste', 'Algue'), G('Viandes & poissons', 'Veau'), G('Produits laitiers & œufs', 'Lait'), G('Épicerie & féculents', 'Riz')];
+const AISLES = ['Épicerie & féculents', 'Fruits & légumes', 'Produits laitiers & œufs', 'Viandes & poissons', 'Autres'];
+t('rayons alphabétiques, « Autres » à la fin, dans les deux sens', () => {
+  for (const dir of ['asc', 'desc']) assert.deepEqual(sortGroups(groups, dir).map((g) => g.name), AISLES);
+});
+t('articles A→Z dans chaque rayon', () => assert.deepEqual(sortGroups(groups, 'asc')[1].items.map((i) => i.name), ['Ail', 'Échalote', 'Poireau']));
+t('articles Z→A dans chaque rayon', () => assert.deepEqual(sortGroups(groups, 'desc')[1].items.map((i) => i.name), ['Poireau', 'Échalote', 'Ail']));
+t('les groupes reçus ne sont pas modifiés (fenêtre vide-frigo)', () => {
+  const before = JSON.stringify(groups); sortGroups(groups, 'desc'); assert.equal(JSON.stringify(groups), before);
+});
+t('Courses et Frigo : choix indépendants, défaut A→Z', () => {
+  assert.deepEqual([cleanSortPrefs(null).courses, cleanSortPrefs(null).frigo], ['asc', 'asc']);
+  const p = cleanSortPrefs({ courses: 'desc', frigo: 'nimporte' });
+  assert.deepEqual([p.courses, p.frigo], ['desc', 'asc']);
+});
+t('anciennes préférences (3.2, recettes seules) toujours lues', () => assert.deepEqual(cleanSortPrefs({ recipes: { by: 'name', dir: 'desc' } }), { recipes: { by: 'name', dir: 'desc' }, courses: 'asc', frigo: 'asc' }));
 
 if (failures.length) { console.error('ÉCHECS (' + failures.length + ') :\n' + failures.join('\n')); process.exit(1); }
 console.log('OK — tris');

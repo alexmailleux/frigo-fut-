@@ -361,6 +361,10 @@
           <p>Sélectionne des recettes dans l'onglet Recettes pour remplir ta liste automatiquement.</p>
         </div>
 
+        <div v-if="shoppingList.length" class="list-sort-row">
+          <button class="filter-toggle-btn courses-sort-btn" @click="toggleCoursesSort" title="Inverser l'ordre des articles dans chaque rayon">⇅ {{ coursesSortDir==='asc' ? 'A → Z' : 'Z → A' }}</button>
+        </div>
+
         <div v-for="group in shoppingListGrouped" :key="group.name">
           <div class="list-group-title clickable" @click="toggleCategory(group.name)">
             <span>{{ group.name }} ({{ group.items.length }})</span>
@@ -421,7 +425,11 @@
           <p>Coche des articles achetés dans l'onglet Courses pour qu'ils apparaissent ici.</p>
         </div>
 
-        <div v-for="group in fridgeGrouped" :key="group.name">
+        <div v-if="fridgeItemsList.length" class="list-sort-row">
+          <button class="filter-toggle-btn frigo-sort-btn" @click="toggleFrigoSort" title="Inverser l'ordre des articles dans chaque rayon">⇅ {{ frigoSortDir==='asc' ? 'A → Z' : 'Z → A' }}</button>
+        </div>
+
+        <div v-for="group in fridgeDisplayGrouped" :key="group.name">
           <div class="list-group-title">
             <span>{{ group.name }} ({{ group.items.length }})</span>
           </div>

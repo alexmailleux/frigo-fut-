@@ -10,6 +10,7 @@ import {
   DISCRETE_UNITS,
 } from './utils.js';
 import { createStore } from './store.js';
+import { rayonOf } from './ingredients-ref.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -411,7 +412,7 @@ const app = Vue.createApp({
       const order = ["Fruits & légumes", "Viandes & poissons", "Produits laitiers & œufs", "Épicerie & féculents", "Autres"];
       const groups = {};
       for (const item of this.shoppingList) {
-        const cat = categorizeIngredient(item.name);
+        const cat = rayonOf(item.name) || categorizeIngredient(item.name);
         (groups[cat] = groups[cat] || []).push(item);
       }
       for (const cat in groups) groups[cat].sort((a, b) => a.name.localeCompare(b.name, "fr"));
@@ -428,7 +429,7 @@ const app = Vue.createApp({
       const order = ["Fruits & légumes", "Viandes & poissons", "Produits laitiers & œufs", "Épicerie & féculents", "Autres"];
       const groups = {};
       for (const item of this.fridgeItemsList) {
-        const cat = categorizeIngredient(item.name);
+        const cat = rayonOf(item.name) || categorizeIngredient(item.name);
         (groups[cat] = groups[cat] || []).push(item);
       }
       return order.filter(c => groups[c] && groups[c].length).map(c => ({ name: c, items: groups[c] }));

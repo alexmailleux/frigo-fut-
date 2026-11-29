@@ -116,7 +116,7 @@ export const INGREDIENTS = [
   ["Bouillon de bœuf", "epice", 1, ["cube", "ml"], ["Bouillon de bœuf à faible teneur en sel", "Cube de bouillon de bœuf", "Cube de bouillon de bœuf à faible teneur en sel", "Cubes de bouillon de bœuf"]],
   ["Bouillon de légumes", "epice", 1, ["cube", "ml"], ["Bouillon de champignons ou de légumes", "Bouillon de légumes à faible teneur en sel", "Bouillon de poisson ou de légumes", "Cube de bouillon de légumes", "Cube de bouillon de légumes à faible teneur en sel"]],
   ["Bouillon de poisson", "epice", 1, ["cc", "cs", "pincée"], ["fumet de poisson"]],
-  ["Bouillon de volaille", "epice", 0, ["cube", "ml"], ["Bouillon de poule", "Bouillon de poulet à faible teneur en sel", "bouillon de poule en poudre", "cubes de bouillon de poule"]],
+  ["Bouillon de volaille", "epice", 1, ["cube", "ml"], ["Bouillon de poule", "Bouillon de poulet à faible teneur en sel", "bouillon de poule en poudre", "cubes de bouillon de poule"]],
   ["Bouquet garni", "epice", 0, ["bouquet", "pièce"], ["bouquet garni (thym, laurier, persil)"]],
   ["Cannelle", "epice", 1, ["cc", "cs", "pincée"], ["Bâtons de cannelle", "cannelle en poudre"]],
   ["Cardamome", "epice", 1, ["cc", "cs", "pincée"], []],

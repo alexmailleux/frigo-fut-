@@ -290,6 +290,26 @@ create policy "custom_ingredients_family" on custom_ingredients for all
   with check (family_id = my_family_id());
 
 -- ============================================================================
+-- Journal des cuissons (v0.5.4) : une ligne par clic « 🍳 Cuisiné ». Le nombre
+-- de fois, la dernière date et les statistiques par période en sont déduits.
+-- kind = 'recipe' (ref_id = id de la recette) ou 'idea' (ref_id = id du gabarit).
+-- ============================================================================
+create table if not exists cooked_log (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references families(id) on delete cascade,
+  kind text not null check (kind in ('recipe','idea')),
+  ref_id text not null,
+  cooked_at timestamptz not null default now()
+);
+create index if not exists cooked_log_family_idx on cooked_log (family_id);
+alter table cooked_log replica identity full;
+alter table cooked_log enable row level security;
+drop policy if exists "cooked_log_family" on cooked_log;
+create policy "cooked_log_family" on cooked_log for all
+  using (family_id = my_family_id())
+  with check (family_id = my_family_id());
+
+-- ============================================================================
 -- Fonction pour rejoindre une famille via son code d'invitation
 -- (SECURITY DEFINER : nécessaire pour pouvoir chercher le code sans exposer
 -- la table families à une lecture publique)
@@ -325,7 +345,7 @@ begin
   foreach t in array array[
     'weekly_selections', 'list_overrides', 'fridge_items',
     'custom_recipes', 'recipe_overrides', 'quantity_overrides', 'favorites',
-    'week_ideas', 'custom_ingredients'
+    'week_ideas', 'custom_ingredients', 'cooked_log'
   ]
   loop
     if not exists (

@@ -132,9 +132,10 @@
           <span class="count">{{ filteredRecipes.length }}</span>
         </div>
 
-        <div class="filter-chips">
+        <div class="filter-chips wrap">
           <div class="chip" :class="{active: showOnlyMine}" @click="showOnlyMine=!showOnlyMine">👩‍🍳 Mes recettes</div>
           <div class="chip" :class="{active: showFridgeOnly}" @click="toggleFridgeOnly">🧊 Frigo</div>
+          <div class="chip" :class="{active: showNeverCooked}" @click="showNeverCooked=!showNeverCooked">🆕 Jamais cuisinées</div>
           <div class="chip chip-action" @click="openAddRecipe">➕ Ajouter</div>
         </div>
 
@@ -145,7 +146,7 @@
           </button>
           <div class="dropdown-wrap" style="flex:1;" :style="{zIndex: openDropdown==='sort' ? 60 : 36}">
             <button class="filter-toggle-btn sort-btn" style="width:100%;" @click="toggleDropdown('sort')">
-              ⇅ {{ ({name:'Nom', duration:'Durée', difficulty:'Difficulté'}[sortBy] || 'Par défaut') }}
+              ⇅ {{ ({name:'Nom', duration:'Durée', difficulty:'Difficulté', popularity:'Popularité', lastCooked:'Dernière cuisson'}[sortBy] || 'Par défaut') }}
               <span class="caret">▾</span>
             </button>
             <div v-if="openDropdown==='sort'" class="dropdown-panel">
@@ -153,6 +154,8 @@
               <div class="dropdown-option" @click="setSortBy('name')">Nom</div>
               <div class="dropdown-option" @click="setSortBy('duration')">Durée</div>
               <div class="dropdown-option" @click="setSortBy('difficulty')">Difficulté</div>
+              <div class="dropdown-option" @click="setSortBy('popularity')">Popularité</div>
+              <div class="dropdown-option" @click="setSortBy('lastCooked')">Dernière cuisson</div>
             </div>
           </div>
           <button class="filter-toggle-btn sort-dir-btn" @click="toggleSortDir"
@@ -289,6 +292,7 @@
               <h3>{{ recipe.title }}</h3>
               <div class="subtitle">{{ recipe.subtitle }}</div>
               <div class="meta">⏱ {{ recipe.prepMinutes }} min · {{ recipe.difficulty }}</div>
+              <div v-if="recipeCookStats[recipe.id]" class="meta cook-meta">{{ cookSummary(recipe.id, true) }}</div>
               <div v-if="showFridgeOnly && fridgeMatchCounts[recipe.id]" class="meta" style="color:var(--yellow-dark);font-weight:800;">🧊 {{ fridgeMatchCounts[recipe.id] }} ingrédient{{ fridgeMatchCounts[recipe.id]>1?'s':'' }} du Frigo</div>
             </div>
           </div>
@@ -496,95 +500,193 @@
           <b>Mode local :</b> tes données restent sur cet appareil uniquement. Pour partager la liste de courses avec ta/ton partenaire, connecte Supabase (voir README.md fourni avec l'app).
         </div>
 
-        <div class="card">
-          <div class="profile-header">
-            <div class="avatar">{{ initials }}</div>
-            <div>
-              <h2>{{ (profile && (profile.first_name+' '+profile.last_name)) || 'Ton profil' }}</h2>
-              <p v-if="profile && profile.email">{{ profile.email }}</p>
-              <p v-if="profileAge">{{ profileAge }} ans</p>
-            </div>
-          </div>
-
-          <div class="field">
-            <label class="field-label">Prénom</label>
-            <input class="input" v-model="profileForm.firstName" />
-          </div>
-          <div class="field">
-            <label class="field-label">Nom</label>
-            <input class="input" v-model="profileForm.lastName" />
-          </div>
-          <div v-if="storeMode==='local'" class="field">
-            <label class="field-label">Email</label>
-            <input class="input" type="email" v-model="profileForm.email" />
-          </div>
-          <div class="field">
-            <label class="field-label">Date de naissance</label>
-            <input class="input" type="date" v-model="profileForm.birthdate" />
-          </div>
-          <button class="btn btn-primary btn-block" @click="saveProfileForm">Enregistrer</button>
+        <div class="auth-tabs account-tabs">
+          <button :class="{active: accountTab==='stats'}" @click="accountTab='stats'">📊 Statistiques</button>
+          <button :class="{active: accountTab==='profil'}" @click="accountTab='profil'">👤 Profil et famille</button>
+          <button :class="{active: accountTab==='ingredients'}" @click="accountTab='ingredients'">🥕 Ingrédients</button>
         </div>
 
-        <!-- Famille (Supabase uniquement) -->
-        <div class="card mt-16" v-if="storeMode==='supabase'">
-          <h2>Famille</h2>
-
-          <template v-if="family">
-            <p class="text-light">{{ family.name }}</p>
-            <div class="mt-8">
-              <label class="field-label">Code d'invitation à partager</label>
-              <div class="row-between" style="background:var(--surface-alt);padding:10px 14px;border-radius:12px;">
-                <b style="font-family:var(--font-heading);letter-spacing:2px;">{{ family.invite_code }}</b>
-                <button class="link-btn" @click="copyInviteCode">Copier</button>
-              </div>
-            </div>
-            <div class="mt-16">
-              <label class="field-label">Membres</label>
-              <div v-for="m in familyMembers" :key="m.id" class="family-member-row">
-                <div class="avatar">{{ (m.first_name||'?')[0] }}{{ (m.last_name||'')[0] }}</div>
-                <div>
-                  <div class="member-name">{{ m.first_name }} {{ m.last_name }}</div>
-                  <div class="member-email">{{ m.email }}</div>
-                </div>
-                <span v-if="profile && m.id===profile.id" class="you-badge">Toi</span>
-              </div>
-            </div>
-          </template>
-
-          <template v-else>
-            <p class="text-light" style="font-size:13px;">Crée une famille ou rejoins celle de ta/ton partenaire pour partager votre liste de courses.</p>
-            <div class="field mt-16">
-              <label class="field-label">Créer une famille</label>
-              <input class="input" v-model="familyNameInput" placeholder="Ex : La famille Dupont" />
-              <button class="btn btn-primary btn-block mt-8" @click="handleCreateFamily">Créer notre famille</button>
-            </div>
-            <div class="field mt-16">
-              <label class="field-label">Ou rejoindre avec un code</label>
-              <input class="input" v-model="joinCodeInput" placeholder="Ex : A1B2C3" style="text-transform:uppercase;" />
-              <button class="btn btn-secondary btn-block mt-8" @click="handleJoinFamily">Rejoindre</button>
-              <p v-if="familyError" class="auth-error mt-8">{{ familyError }}</p>
-            </div>
-          </template>
-        </div>
-
-        <div class="card mt-16" v-if="customIngredients.length">
-          <h3>Mes ingrédients ajoutés</h3>
-          <p class="text-light" style="font-size:12px;margin:4px 0 10px;">Partagés avec ton foyer. Modifie le rayon ou les unités (3 maximum).</p>
-          <div v-for="ci in customIngredients" :key="ci.id" style="border-top:1px solid var(--border);padding:10px 0;">
-            <div style="display:flex;gap:6px;align-items:center;">
-              <input class="input" :value="ci.name" @change="saveCustomIngredient(ci, {name: $event.target.value.trim() || ci.name})" style="flex:1;min-width:0;" />
-              <button class="remove-x" @click="deleteCustomIngredient(ci)" title="Supprimer">✕</button>
-            </div>
-            <select class="input mt-8" :value="ci.rayon" @change="saveCustomIngredient(ci, {rayon: $event.target.value})">
-              <option v-for="r in rayonOptions" :key="r" :value="r">{{ r }}</option>
+        <!-- ---------------- Statistiques (v0.5.4) ---------------- -->
+        <div v-show="accountTab==='stats'">
+          <div class="card">
+            <label class="field-label">Période</label>
+            <select class="input stats-period" aria-label="Période des statistiques" :value="statsPeriod" @change="setStatsPeriod($event.target.value)">
+              <option v-for="p in periodOptions" :key="p.id" :value="p.id">{{ p.label }}</option>
             </select>
-            <div class="filter-chips wrap mt-8">
-              <div v-for="u in genericUnits" :key="u" class="chip chip-sm" :class="{active: ci.units.includes(u)}" @click="toggleCustomUnit(ci, u)">{{ u }}</div>
+            <div v-if="statsPeriod==='custom'" class="stats-dates mt-8">
+              <div class="field" style="flex:1;margin:0;">
+                <label class="field-label">Du</label>
+                <input class="input" type="date" v-model="statsCustomStart" />
+              </div>
+              <div class="field" style="flex:1;margin:0;">
+                <label class="field-label">Au</label>
+                <input class="input" type="date" v-model="statsCustomEnd" />
+              </div>
             </div>
+
+            <div class="stat-tiles mt-16">
+              <div class="stat-tile">
+                <b>{{ statsTotal }}</b>
+                <small>plat{{ statsTotal>1?'s':'' }} cuisiné{{ statsTotal>1?'s':'' }}</small>
+              </div>
+              <div class="stat-tile">
+                <b>{{ statsDistinctRecipes }}</b>
+                <small>recette{{ statsDistinctRecipes>1?'s':'' }} différente{{ statsDistinctRecipes>1?'s':'' }}</small>
+              </div>
+            </div>
+            <p v-if="statsTotal===0" class="text-light stats-note">
+              Aucun plat cuisiné sur cette période. Un plat est compté quand tu touches « 🍳 Cuisiné » dans Ma semaine.
+            </p>
+          </div>
+
+          <div v-if="statsRecipeRanking.length" class="card mt-16">
+            <h3>Recettes les plus cuisinées</h3>
+            <div v-for="(row,i) in (statsShowAllRecipes ? statsRecipeRanking : statsRecipeRanking.slice(0,10))" :key="row.refId" class="rank-row" @click="openRecipe(row.refId)">
+              <span class="rank-num">{{ i+1 }}</span>
+              <span class="rank-emoji">{{ row.recipe.emoji }}</span>
+              <span class="rank-title">{{ row.recipe.title }}</span>
+              <span class="rank-count">{{ row.count }}×</span>
+              <span class="rank-date">{{ formatCookDate(row.last) }}</span>
+            </div>
+            <button v-if="statsRecipeRanking.length > 10" class="link-btn mt-8" @click="statsShowAllRecipes=!statsShowAllRecipes">
+              {{ statsShowAllRecipes ? 'Voir moins' : 'Voir les ' + statsRecipeRanking.length + ' recettes' }}
+            </button>
+          </div>
+
+          <div v-if="statsIdeaRanking.length" class="card mt-16">
+            <h3>Idées vide-frigo les plus cuisinées</h3>
+            <div v-for="(row,i) in statsIdeaRanking" :key="row.refId" class="rank-row rank-row-static">
+              <span class="rank-num">{{ i+1 }}</span>
+              <span class="rank-emoji">{{ row.tpl.emoji }}</span>
+              <span class="rank-title">{{ row.tpl.title }}</span>
+              <span class="rank-count">{{ row.count }}×</span>
+              <span class="rank-date">{{ formatCookDate(row.last) }}</span>
+              <button class="link-btn rank-undo" @click="requestUncook('idea', row.refId, row.tpl.title)" title="Retirer la dernière cuisson de cette idée">↺</button>
+            </div>
+            <p class="text-light stats-note">↺ retire la dernière cuisson de l'idée.</p>
+          </div>
+
+          <div v-if="statsProteinBreakdown.length" class="card mt-16">
+            <h3>Par protéine</h3>
+            <div v-for="row in statsProteinBreakdown" :key="row.label" class="bar-row">
+              <span class="bar-label">{{ row.label }}</span>
+              <span class="bar-track"><span class="bar-fill" :style="{width: barWidth(row.count, statsProteinBreakdown)}"></span></span>
+              <span class="bar-count">{{ row.count }}</span>
+            </div>
+          </div>
+
+          <div v-if="statsOriginBreakdown.length" class="card mt-16">
+            <h3>Par origine</h3>
+            <div v-for="row in statsOriginBreakdown" :key="row.label" class="bar-row">
+              <span class="bar-label">{{ row.label }}</span>
+              <span class="bar-track"><span class="bar-fill bar-fill-teal" :style="{width: barWidth(row.count, statsOriginBreakdown)}"></span></span>
+              <span class="bar-count">{{ row.count }}</span>
+            </div>
+            <p class="text-light stats-note">Une recette avec plusieurs tags compte dans chacun. Les idées vide-frigo n'y figurent pas.</p>
           </div>
         </div>
 
-        <button v-if="storeMode==='supabase'" class="btn btn-outline btn-block mt-24" @click="handleSignOut">Se déconnecter</button>
+        <!-- ---------------- Profil et famille ---------------- -->
+        <div v-show="accountTab==='profil'">
+          <div class="card">
+            <div class="profile-header">
+              <div class="avatar">{{ initials }}</div>
+              <div>
+                <h2>{{ (profile && (profile.first_name+' '+profile.last_name)) || 'Ton profil' }}</h2>
+                <p v-if="profile && profile.email">{{ profile.email }}</p>
+                <p v-if="profileAge">{{ profileAge }} ans</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label">Prénom</label>
+              <input class="input" v-model="profileForm.firstName" />
+            </div>
+            <div class="field">
+              <label class="field-label">Nom</label>
+              <input class="input" v-model="profileForm.lastName" />
+            </div>
+            <div v-if="storeMode==='local'" class="field">
+              <label class="field-label">Email</label>
+              <input class="input" type="email" v-model="profileForm.email" />
+            </div>
+            <div class="field">
+              <label class="field-label">Date de naissance</label>
+              <input class="input" type="date" v-model="profileForm.birthdate" />
+            </div>
+            <button class="btn btn-primary btn-block" @click="saveProfileForm">Enregistrer</button>
+          </div>
+
+          <!-- Famille (Supabase uniquement) -->
+          <div class="card mt-16" v-if="storeMode==='supabase'">
+            <h2>Famille</h2>
+
+            <template v-if="family">
+              <p class="text-light">{{ family.name }}</p>
+              <div class="mt-8">
+                <label class="field-label">Code d'invitation à partager</label>
+                <div class="row-between" style="background:var(--surface-alt);padding:10px 14px;border-radius:12px;">
+                  <b style="font-family:var(--font-heading);letter-spacing:2px;">{{ family.invite_code }}</b>
+                  <button class="link-btn" @click="copyInviteCode">Copier</button>
+                </div>
+              </div>
+              <div class="mt-16">
+                <label class="field-label">Membres</label>
+                <div v-for="m in familyMembers" :key="m.id" class="family-member-row">
+                  <div class="avatar">{{ (m.first_name||'?')[0] }}{{ (m.last_name||'')[0] }}</div>
+                  <div>
+                    <div class="member-name">{{ m.first_name }} {{ m.last_name }}</div>
+                    <div class="member-email">{{ m.email }}</div>
+                  </div>
+                  <span v-if="profile && m.id===profile.id" class="you-badge">Toi</span>
+                </div>
+              </div>
+            </template>
+
+            <template v-else>
+              <p class="text-light" style="font-size:13px;">Crée une famille ou rejoins celle de ta/ton partenaire pour partager votre liste de courses.</p>
+              <div class="field mt-16">
+                <label class="field-label">Créer une famille</label>
+                <input class="input" v-model="familyNameInput" placeholder="Ex : La famille Dupont" />
+                <button class="btn btn-primary btn-block mt-8" @click="handleCreateFamily">Créer notre famille</button>
+              </div>
+              <div class="field mt-16">
+                <label class="field-label">Ou rejoindre avec un code</label>
+                <input class="input" v-model="joinCodeInput" placeholder="Ex : A1B2C3" style="text-transform:uppercase;" />
+                <button class="btn btn-secondary btn-block mt-8" @click="handleJoinFamily">Rejoindre</button>
+                <p v-if="familyError" class="auth-error mt-8">{{ familyError }}</p>
+              </div>
+            </template>
+          </div>
+
+          <button v-if="storeMode==='supabase'" class="btn btn-outline btn-block mt-24" @click="handleSignOut">Se déconnecter</button>
+        </div>
+
+        <!-- ---------------- Ingrédients ajoutés ---------------- -->
+        <div v-show="accountTab==='ingredients'">
+          <div class="card" v-if="customIngredients.length">
+            <h3>Mes ingrédients ajoutés</h3>
+            <p class="text-light" style="font-size:12px;margin:4px 0 10px;">Partagés avec ton foyer. Modifie le rayon ou les unités (3 maximum).</p>
+            <div v-for="ci in customIngredients" :key="ci.id" style="border-top:1px solid var(--border);padding:10px 0;">
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input class="input" :value="ci.name" @change="saveCustomIngredient(ci, {name: $event.target.value.trim() || ci.name})" style="flex:1;min-width:0;" />
+                <button class="remove-x" @click="deleteCustomIngredient(ci)" title="Supprimer">✕</button>
+              </div>
+              <select class="input mt-8" :value="ci.rayon" @change="saveCustomIngredient(ci, {rayon: $event.target.value})">
+                <option v-for="r in rayonOptions" :key="r" :value="r">{{ r }}</option>
+              </select>
+              <div class="filter-chips wrap mt-8">
+                <div v-for="u in genericUnits" :key="u" class="chip chip-sm" :class="{active: ci.units.includes(u)}" @click="toggleCustomUnit(ci, u)">{{ u }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="!customIngredients.length" class="empty-state">
+            <span class="emoji">🥕</span>
+            <h3>Aucun ingrédient ajouté</h3>
+            <p>Quand tu saisis un ingrédient inconnu, tu le classes une fois ; il apparaît ensuite ici.</p>
+          </div>
+        </div>
       </section>
 
     </main>
@@ -699,6 +801,10 @@
             <span>👩‍🍳 {{ openRecipe_.difficulty }}</span>
             <span>🔥 {{ openRecipe_.kcal }} kcal/portion</span>
           </div>
+          <div class="cook-line">
+            <span>🍳 {{ cookSummary(openRecipeId) }}</span>
+            <button v-if="recipeCookStats[openRecipeId]" class="link-btn" @click="requestUncook('recipe', openRecipeId, openRecipe_.title)">Retirer la dernière cuisson</button>
+          </div>
           <div class="filter-chips" style="margin-bottom:6px;">
             <span v-for="t in openRecipe_.tags" :key="t" class="tag">{{ t }}</span>
             <span v-if="openRecipe_.isCustom" class="tag tag-teal">Ta recette</span>
@@ -735,6 +841,23 @@
           <button v-else class="btn btn-primary btn-block" @click="addToWeekFromModal">Ajouter à ma semaine</button>
           <button class="btn btn-outline btn-block mt-8" @click="openEditRecipe(openRecipeId)">✏️ Modifier la recette</button>
           <button v-if="openRecipe_.isCustom" class="btn btn-ghost btn-block" @click="deleteOpenCustomRecipe">🗑️ Supprimer cette recette</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- Retirer la dernière cuisson (v0.5.4) -->
+    <!-- ============================================================ -->
+    <div v-if="pendingUncook" class="modal-overlay center-overlay uncook-overlay" @click.self="cancelUncook">
+      <div class="modal-sheet modal-center">
+        <div class="confirm-box">
+          <span class="emoji">↺</span>
+          <h3>Retirer la dernière cuisson ?</h3>
+          <p><b>{{ pendingUncook.title }}</b>, cuisinée le {{ formatCookDate(pendingUncook.entry.cookedAt) }}. Le compteur et la date seront corrigés. Le Frigo et la semaine ne changent pas.</p>
+          <div class="confirm-actions">
+            <button class="btn btn-outline" @click="cancelUncook">Annuler</button>
+            <button class="btn btn-danger" @click="confirmUncook">Retirer</button>
+          </div>
         </div>
       </div>
     </div>

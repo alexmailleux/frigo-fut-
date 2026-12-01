@@ -14,6 +14,7 @@ import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
+import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate } from './cooked-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -66,6 +67,7 @@ const app = Vue.createApp({
       activeTab: "recettes",
       showOnlyMine: false,
       showFridgeOnly: false,
+      showNeverCooked: false,
       videFrigoOpen: true,
       openTemplateId: null,
       recipeSearchQuery: "",
@@ -137,6 +139,16 @@ const app = Vue.createApp({
       activeIngredientRowIndex: null,
       recipeTagInput: "",
       recipeTagInputFocused: false,
+
+      // popularité & statistiques (v0.5.4)
+      cookedLog: [],          // [{ id, kind: 'recipe'|'idea', refId, cookedAt }]
+      accountTab: "stats",    // 'stats' | 'profil' | 'ingredients'
+      statsPeriod: DEFAULT_PERIOD,
+      statsCustomStart: "",
+      statsCustomEnd: "",
+      statsShowAllRecipes: false,
+      pendingUncook: null,    // { kind, refId, entry, title }
+      periodOptions: PERIODS,
 
       toastMessage: "",
       _toastTimer: null,
@@ -245,7 +257,7 @@ const app = Vue.createApp({
       return n;
     },
     hasActiveFilters() {
-      return this.showOnlyMine || this.showFridgeOnly || !!this.recipeSearchQuery.trim() || this.activeFilterChips.length > 0 ||
+      return this.showOnlyMine || this.showFridgeOnly || this.showNeverCooked || !!this.recipeSearchQuery.trim() || this.activeFilterChips.length > 0 ||
         this.prepMinMinutes > 0 || this.prepMaxMinutes < PREP_SLIDER_MAX || this.ingredientFilterList.length > 0;
     },
     // Table [recipeId -> nombre d'ingrédients du Frigo utilisés], pour le
@@ -280,6 +292,9 @@ const app = Vue.createApp({
 
       if (this.showFridgeOnly) {
         list = list.filter(r => this.fridgeMatchCounts[r.id] > 0);
+      }
+      if (this.showNeverCooked) {
+        list = list.filter(r => !this.recipeCookStats[r.id]);
       }
 
       // Chaque catégorie a son propre opérateur (ET/OU), réglable par l'utilisateur.
@@ -317,7 +332,8 @@ const app = Vue.createApp({
         by: this.sortBy,
         dir: this.sortDir,
         fridgeCounts: this.showFridgeOnly ? this.fridgeMatchCounts : null,
-        favorites: this.favoriteRecipeIds
+        favorites: this.favoriteRecipeIds,
+        cookStats: this.recipeCookStats
       });
     },
     openRecipe_() {
@@ -477,7 +493,28 @@ const app = Vue.createApp({
           items: g.items.filter(i => !isBasicLine(i.name, i.unit) && templateFitKey(tpl, i))
         }))
         .filter(g => g.items.length);
-    }
+    },
+
+    // ------------------------------------------------ popularité & statistiques (v0.5.4)
+    // Nombre de fois et dernière date, sur tout le journal (cartes, fiche, tris).
+    recipeCookStats() { return statsByRef(this.cookedLog, "recipe"); },
+    statsRange() {
+      return periodRange(this.statsPeriod, new Date(), { start: this.statsCustomStart, end: this.statsCustomEnd });
+    },
+    statsLog() { return inRange(this.cookedLog, this.statsRange); },
+    statsTotal() { return this.statsLog.length; },
+    statsDistinctRecipes() { return distinctRecipes(this.statsLog); },
+    // Classements sur la période ; recettes supprimées écartées (elles restent dans le total).
+    statsRecipeRanking() {
+      return ranking(this.statsLog, "recipe", id => !!this.recipeById(id))
+        .map(x => ({ ...x, recipe: this.recipeById(x.refId) }));
+    },
+    statsIdeaRanking() {
+      return ranking(this.statsLog, "idea", id => FRIDGE_TEMPLATES.some(t => t.id === id))
+        .map(x => ({ ...x, tpl: FRIDGE_TEMPLATES.find(t => t.id === x.refId) }));
+    },
+    statsProteinBreakdown() { return breakdown(this.statsLog, id => this.recipeById(id), PROTEIN_TAGS); },
+    statsOriginBreakdown() { return breakdown(this.statsLog, id => this.recipeById(id), ORIGIN_TAGS); }
   },
 
   methods: {
@@ -487,6 +524,49 @@ const app = Vue.createApp({
     recipeIndex(id) { return this.allRecipes.findIndex(r => r.id === id); },
     isSelected(id) { return this.weekSelections.some(s => s.recipeId === id); },
     formatQty,
+    formatCookDate(iso) { return formatCookDate(iso); },
+    // « Cuisinée 4× · dernière fois le 12/12 » ; texte court pour les cartes.
+    cookSummary(id, short = false) {
+      const s = this.recipeCookStats[id];
+      if (!s) return short ? "" : "Jamais cuisinée";
+      const date = formatCookDate(s.last);
+      return short ? `🍳 ${s.count}× · ${date}` : `Cuisinée ${s.count}× · dernière fois le ${date}`;
+    },
+    barWidth(count, rows) {
+      const max = Math.max(1, ...rows.map(r => r.count));
+      return Math.max(4, Math.round((count / max) * 100)) + "%";
+    },
+    async refreshCookedLog() { this.cookedLog = await this.store.getCookedLog(); },
+    // Ajoute une cuisson au journal. Ne bloque jamais « Cuisiné » : renvoie false en cas d'échec.
+    async recordCooked(kind, refId) {
+      try {
+        this.cookedLog = await this.store.addCookedEntry(kind, refId);
+        return true;
+      } catch (e) {
+        console.info("Cuisson non comptée", e);
+        return false;
+      }
+    },
+    requestUncook(kind, refId, title) {
+      const entry = latestEntry(this.cookedLog, kind, refId);
+      if (!entry) return;
+      this.pendingUncook = { kind, refId, entry, title };
+    },
+    cancelUncook() { this.pendingUncook = null; },
+    // Retire seulement l'entrée du journal : ni le Frigo ni la semaine ne sont restaurés.
+    async confirmUncook() {
+      const p = this.pendingUncook;
+      if (!p) return;
+      this.pendingUncook = null;
+      try {
+        this.cookedLog = await this.store.removeCookedEntry(p.entry.id);
+        this.showToast("Dernière cuisson retirée");
+      } catch (e) { this.showToast(this.friendlyError(e)); }
+    },
+    setStatsPeriod(id) {
+      this.statsPeriod = id;
+      this.statsShowAllRecipes = false;
+    },
     uniqueSourceTitles(sources) {
       const titles = [...new Set((sources || []).map(s => s.recipeTitle))];
       return titles.join(", ");
@@ -572,6 +652,7 @@ const app = Vue.createApp({
     removeIngredientFilter(i) { this.ingredientFilterList.splice(i, 1); },
     resetFilters() {
       this.showOnlyMine = false;
+      this.showNeverCooked = false;
       this.showFridgeOnly = false;
       this.recipeSearchQuery = "";
       this.selectedProteins = [];
@@ -898,7 +979,7 @@ const app = Vue.createApp({
       await Promise.all([
         this.refreshWeekSelections(), this.refreshOverrides(),
         this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites(),
-        this.refreshWeekIdeas()
+        this.refreshWeekIdeas(), this.refreshCookedLog()
       ]);
     },
     subscribeRealtime() {
@@ -937,6 +1018,8 @@ const app = Vue.createApp({
       this.weekSelections = []; this.overrides = { removed: [], manual: [] }; this.customRecipes = [];
       this.fridgeItems = {};
       this.weekIdeas = [];
+      this.cookedLog = [];
+      this.accountTab = "stats";
     },
 
     // ---------------------------------------------------------------- profile
@@ -1187,7 +1270,8 @@ const app = Vue.createApp({
         await this.refreshOverrides();
         await this.store.removeWeekSelection(id);
         await this.refreshWeekSelections();
-        this.showToast(`${recipe.title} cuisinée 🍳`);
+        const counted = await this.recordCooked("recipe", recipe.id);
+        this.showToast(counted ? `${recipe.title} cuisinée 🍳` : `${recipe.title} cuisinée 🍳 (non comptée dans les statistiques)`);
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
     // ✕ retire toute la ligne (besoin des recettes et ajouts à la main), après confirmation.

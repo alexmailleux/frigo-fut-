@@ -2,7 +2,7 @@
  * tri-logic.js — v0.5.3 (étape 3)
  * Tris de l'interface. Logique pure, testable avec Node (scripts/test-tris.mjs).
  */
-const RECIPE_CRITERIA = ['name', 'duration', 'difficulty'];
+const RECIPE_CRITERIA = ['name', 'duration', 'difficulty', 'popularity', 'lastCooked'];
 const DIFFICULTY_RANK = { 'Facile': 0, 'Moyen': 1, 'Avancé': 2 };
 
 const byText = (a, b) => String(a).localeCompare(String(b), 'fr');
@@ -39,8 +39,12 @@ export function sortGroups(groups, dir) {
  * `list` est dans l'ordre de la bibliothèque : c'est le tri « Par défaut ».
  * Priorités : favoris, puis (filtre Frigo) nombre d'ingrédients du Frigo, puis le tri choisi.
  * Le sens ne s'applique qu'au tri choisi. À égalité de durée ou de difficulté : nom A→Z.
+ * v0.5.4 — `cookStats` = { [recipeId]: { count, last } } (cooked-logic.js) :
+ *  - 'popularity' : sens « ↑ » = les plus cuisinées d'abord ; à égalité, nom A→Z
+ *  - 'lastCooked' : sens « ↑ » = cuisinées il y a le plus longtemps d'abord ; jamais cuisinées
+ *    à la fin dans les deux sens ; à égalité, nom A→Z
  */
-export function sortRecipes(list, { by = null, dir = 'asc', fridgeCounts = null, favorites = [] } = {}) {
+export function sortRecipes(list, { by = null, dir = 'asc', fridgeCounts = null, favorites = [], cookStats = {} } = {}) {
   const sign = dir === 'desc' ? -1 : 1;
   const title = (a, b) => byText(a.title, b.title);
   let compare = null;
@@ -54,6 +58,16 @@ export function sortRecipes(list, { by = null, dir = 'asc', fridgeCounts = null,
   } else if (by === 'difficulty') {
     const rank = (r) => DIFFICULTY_RANK[r.difficulty] ?? 1;
     compare = (a, b) => sign * (rank(a) - rank(b)) || title(a, b);
+  } else if (by === 'popularity') {
+    const n = (r) => cookStats?.[r.id]?.count || 0;
+    compare = (a, b) => sign * (n(b) - n(a)) || title(a, b);
+  } else if (by === 'lastCooked') {
+    const last = (r) => { const iso = cookStats?.[r.id]?.last; return iso ? new Date(iso).getTime() : 0; };
+    compare = (a, b) => {
+      const x = last(a), y = last(b);
+      if (!x || !y) return (!x - !y) || title(a, b); // jamais cuisinées : à la fin dans les deux sens
+      return sign * (x - y) || title(a, b);
+    };
   }
 
   let out = [...list];

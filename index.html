@@ -259,6 +259,27 @@
           <button v-if="hasActiveFilters" class="filters-reset mt-16" @click="resetFilters">✕ Réinitialiser les filtres</button>
         </div>
 
+        <!-- Plats pas cuisinés depuis longtemps (v0.5.5) : seulement sans recherche ni filtre -->
+        <div v-if="!hasActiveFilters && forgottenSuggestions.length" class="videfrigo-ribbon forgotten-ribbon mt-16">
+          <button class="videfrigo-ribbon-header" @click="toggleForgotten">
+            <span>🕰️ À refaire ? ({{ forgottenSuggestions.length }})</span>
+            <span class="chevron" :class="{open: forgottenOpen}">⌄</span>
+          </button>
+          <div v-show="forgottenOpen">
+            <p class="text-light" style="font-size:12.5px;margin:8px 0 10px;">
+              Déjà cuisinées chez toi, mais pas depuis un mois ou plus.
+            </p>
+            <div v-for="x in forgottenSuggestions" :key="x.refId" class="template-idea-item" style="cursor:pointer;" @click="openRecipe(x.refId)">
+              <div class="emoji">{{ x.recipe.emoji }}</div>
+              <div class="item-body">
+                <div class="item-name">{{ x.recipe.title }}</div>
+                <div class="item-hint">{{ forgottenLabel(x) }}</div>
+              </div>
+              <span style="font-size:18px;color:var(--text-light);">›</span>
+            </div>
+          </div>
+        </div>
+
         <div v-if="showFridgeOnly && fridgeTemplateSuggestions.length" class="videfrigo-ribbon mt-16">
           <button class="videfrigo-ribbon-header" @click="toggleVideFrigo">
             <span>💡 Idées vide-frigo ({{ fridgeTemplateSuggestions.length }})</span>
@@ -615,6 +636,29 @@
               <input class="input" type="date" v-model="profileForm.birthdate" />
             </div>
             <button class="btn btn-primary btn-block" @click="saveProfileForm">Enregistrer</button>
+          </div>
+
+          <!-- Réglages du foyer (v0.5.5) -->
+          <div class="card mt-16">
+            <h2>🍽️ Réglages du foyer</h2>
+            <div class="field">
+              <label class="field-label" for="default-servings">Portions par défaut</label>
+              <select id="default-servings" class="input" :value="householdSettings.defaultServings || ''" @change="setDefaultServings($event.target.value)">
+                <option value="">Selon la recette</option>
+                <option v-for="n in householdServingsOptions" :key="n" :value="n">{{ n }} portion{{ n > 1 ? 's' : '' }}</option>
+              </select>
+            </div>
+            <p class="text-light" style="font-size:12px;margin:0;">Nombre proposé quand tu ouvres une recette qui n'est pas encore dans ta semaine. Tu peux toujours le changer avec − / +.<span v-if="storeMode==='supabase'"> Partagé avec ton foyer.</span></p>
+          </div>
+
+          <!-- Sauvegarde (v0.5.5) -->
+          <div class="card mt-16">
+            <h2>💾 Sauvegarde</h2>
+            <p class="text-light" style="font-size:12px;margin:4px 0 10px;">Le fichier est créé sur cet appareil et enregistré dans tes téléchargements. Rien n'est envoyé ailleurs.</p>
+            <button class="btn btn-primary btn-block" @click="downloadBackup">Télécharger la sauvegarde complète (.json)</button>
+            <p class="text-light" style="font-size:12px;margin:6px 0 12px;">Recettes ajoutées et modifiées, favoris, semaine, courses, Frigo, ingrédients ajoutés, cuissons, réglages du foyer.</p>
+            <button class="btn btn-secondary btn-block" @click="downloadRecipesText">Télécharger mes recettes (.txt)</button>
+            <p class="text-light" style="font-size:12px;margin:6px 0 0;">{{ householdRecipeCount }} recette{{ householdRecipeCount > 1 ? 's' : '' }} ajoutée{{ householdRecipeCount > 1 ? 's' : '' }} ou modifiée{{ householdRecipeCount > 1 ? 's' : '' }}, en texte lisible.</p>
           </div>
 
           <!-- Famille (Supabase uniquement) -->

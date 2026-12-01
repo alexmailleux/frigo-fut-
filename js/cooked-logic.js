@@ -134,3 +134,34 @@ export function formatCookDate(iso, now = new Date()) {
   const base = `${p(d.getDate())}/${p(d.getMonth() + 1)}`;
   return d.getFullYear() === now.getFullYear() ? base : `${base}/${d.getFullYear()}`;
 }
+
+/* ------------------------------------------------------------------ plats oubliés (v0.5.5) */
+
+/** Seuil (jours depuis la dernière cuisson) et nombre maximum de plats suggérés. */
+export const FORGOTTEN_DAYS = 30;
+export const FORGOTTEN_MAX = 5;
+
+/** Jours calendaires (heure locale) entre la date ISO et aujourd'hui : 0 = aujourd'hui. */
+export function daysSince(iso, now = new Date()) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  // Date.UTC sur les composantes locales : pas de décalage au passage à l'heure d'été.
+  const a = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const b = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((b - a) / 86400000);
+}
+
+/**
+ * Recettes pas cuisinées depuis longtemps : [{ refId, count, last, days }].
+ * Cuisinées au moins une fois, dernière cuisson il y a `minDays` jours ou plus, encore présentes
+ * (`exists`) et absentes de `exclude` (déjà dans la semaine). La plus ancienne d'abord ; à égalité
+ * de jour, la plus cuisinée. Les idées vide-frigo ne sont pas concernées.
+ */
+export function forgottenRecipes(log, { now = new Date(), minDays = FORGOTTEN_DAYS, limit = FORGOTTEN_MAX, exists = () => true, exclude = [] } = {}) {
+  const skip = new Set(exclude);
+  return Object.entries(statsByRef(log, 'recipe'))
+    .map(([refId, s]) => ({ refId, ...s, days: daysSince(s.last, now) }))
+    .filter((x) => x.days != null && x.days >= minDays && !skip.has(x.refId) && exists(x.refId))
+    .sort((a, b) => b.days - a.days || b.count - a.count || a.refId.localeCompare(b.refId))
+    .slice(0, limit);
+}

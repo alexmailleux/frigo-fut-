@@ -14,7 +14,7 @@ import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
-import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate } from './cooked-logic.js';
+import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -69,6 +69,7 @@ const app = Vue.createApp({
       showFridgeOnly: false,
       showNeverCooked: false,
       videFrigoOpen: true,
+      forgottenOpen: true,    // ruban « À refaire ? » (v0.5.5)
       openTemplateId: null,
       recipeSearchQuery: "",
       recipeNameFocused: false,
@@ -498,6 +499,13 @@ const app = Vue.createApp({
     // ------------------------------------------------ popularité & statistiques (v0.5.4)
     // Nombre de fois et dernière date, sur tout le journal (cartes, fiche, tris).
     recipeCookStats() { return statsByRef(this.cookedLog, "recipe"); },
+    // Plats pas cuisinés depuis longtemps (v0.5.5) : ruban « À refaire ? » de l'onglet Recettes.
+    forgottenSuggestions() {
+      return forgottenRecipes(this.cookedLog, {
+        exists: id => !!this.recipeById(id),
+        exclude: this.weekSelections.map(s => s.recipeId)
+      }).map(x => ({ ...x, recipe: this.recipeById(x.refId) }));
+    },
     statsRange() {
       return periodRange(this.statsPeriod, new Date(), { start: this.statsCustomStart, end: this.statsCustomEnd });
     },
@@ -601,6 +609,9 @@ const app = Vue.createApp({
     },
     toggleFridgeOnly() { this.showFridgeOnly = !this.showFridgeOnly; },
     toggleVideFrigo() { this.videFrigoOpen = !this.videFrigoOpen; },
+    toggleForgotten() { this.forgottenOpen = !this.forgottenOpen; },
+    // « Il y a 45 jours · 3× »
+    forgottenLabel(x) { return `Il y a ${x.days} jour${x.days > 1 ? "s" : ""} · ${x.count}×`; },
     setSortBy(val) {
       this.sortBy = val;
       this.rememberSorts();

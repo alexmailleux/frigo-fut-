@@ -668,6 +668,8 @@ label.field-label {
   align-items: center;
 }
 .videfrigo-ribbon .template-idea-item:last-child { margin-bottom: 0; }
+/* Ruban « À refaire ? » (v0.5.5) : même forme, teinte violette pour le distinguer du vide-frigo */
+.forgotten-ribbon { background: var(--purple-light); }
 
 .edit-item-btn {
   width: 28px; height: 28px;

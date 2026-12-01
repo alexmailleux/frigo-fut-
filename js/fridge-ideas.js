@@ -265,7 +265,8 @@ export const ideasMethods = {
       await this.refreshOverrides();
       await this.store.removeWeekIdea(id);
       await this.refreshWeekIdeas();
-      this.showToast(`${this.ideaTitle(idea)} cuisinée 🍳`);
+      const counted = await this.recordCooked("idea", idea.templateId);
+      this.showToast(counted ? `${this.ideaTitle(idea)} cuisinée 🍳` : `${this.ideaTitle(idea)} cuisinée 🍳 (non comptée dans les statistiques)`);
     } catch (e) { this.showToast(this.friendlyError(e)); }
   }
 };

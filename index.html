@@ -651,6 +651,16 @@
             <p class="text-light" style="font-size:12px;margin:0;">Nombre proposé quand tu ouvres une recette qui n'est pas encore dans ta semaine. Tu peux toujours le changer avec − / +.<span v-if="storeMode==='supabase'"> Partagé avec ton foyer.</span></p>
           </div>
 
+          <!-- Sauvegarde (v0.5.5) -->
+          <div class="card mt-16">
+            <h2>💾 Sauvegarde</h2>
+            <p class="text-light" style="font-size:12px;margin:4px 0 10px;">Le fichier est créé sur cet appareil et enregistré dans tes téléchargements. Rien n'est envoyé ailleurs.</p>
+            <button class="btn btn-primary btn-block" @click="downloadBackup">Télécharger la sauvegarde complète (.json)</button>
+            <p class="text-light" style="font-size:12px;margin:6px 0 12px;">Recettes ajoutées et modifiées, favoris, semaine, courses, Frigo, ingrédients ajoutés, cuissons, réglages du foyer.</p>
+            <button class="btn btn-secondary btn-block" @click="downloadRecipesText">Télécharger mes recettes (.txt)</button>
+            <p class="text-light" style="font-size:12px;margin:6px 0 0;">{{ householdRecipeCount }} recette{{ householdRecipeCount > 1 ? 's' : '' }} ajoutée{{ householdRecipeCount > 1 ? 's' : '' }} ou modifiée{{ householdRecipeCount > 1 ? 's' : '' }}, en texte lisible.</p>
+          </div>
+
           <!-- Famille (Supabase uniquement) -->
           <div class="card mt-16" v-if="storeMode==='supabase'">
             <h2>Famille</h2>

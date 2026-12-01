@@ -15,6 +15,7 @@ import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnit
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
+import { buildBackup, backupFileName, householdRecipes, recipesToText } from './backup-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -523,6 +524,7 @@ const app = Vue.createApp({
       return ranking(this.statsLog, "idea", id => FRIDGE_TEMPLATES.some(t => t.id === id))
         .map(x => ({ ...x, tpl: FRIDGE_TEMPLATES.find(t => t.id === x.refId) }));
     },
+    householdRecipeCount() { return householdRecipes(this.allRecipes).length; },
     statsProteinBreakdown() { return breakdown(this.statsLog, id => this.recipeById(id), PROTEIN_TAGS); },
     statsOriginBreakdown() { return breakdown(this.statsLog, id => this.recipeById(id), ORIGIN_TAGS); }
   },
@@ -547,6 +549,44 @@ const app = Vue.createApp({
       return Math.max(4, Math.round((count / max) * 100)) + "%";
     },
     async refreshCookedLog() { this.cookedLog = await this.store.getCookedLog(); },
+    // ------------------------------------------------ sauvegarde (v0.5.5)
+    // Crée le fichier dans le navigateur et le propose au téléchargement (rien n'est envoyé).
+    downloadFile(name, text, type) {
+      const url = URL.createObjectURL(new Blob([text], { type }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    // Relit les données depuis le stockage pour sauvegarder l'état le plus récent.
+    async downloadBackup() {
+      try {
+        const s = this.store;
+        const [customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
+          fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings] = await Promise.all([
+          s.getCustomRecipes(), s.getRecipeOverrides(), s.getFavorites(), s.getWeekSelections(), s.getWeekIdeas(),
+          s.getOverrides(), s.getFridgeItems(), s.getQuantityOverrides(), s.getCustomIngredients(),
+          s.getCookedLog(), s.getHouseholdSettings()
+        ]);
+        const now = new Date();
+        const backup = buildBackup({
+          data: { customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
+            fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings },
+          mode: this.storeMode, familyName: this.family?.name, now
+        });
+        this.downloadFile(backupFileName("json", now), JSON.stringify(backup, null, 2), "application/json");
+        this.showToast("Sauvegarde téléchargée 💾");
+      } catch (e) {
+        console.info("Sauvegarde impossible", e);
+        this.showToast("Sauvegarde impossible pour l'instant");
+      }
+    },
+    downloadRecipesText() {
+      const now = new Date();
+      this.downloadFile(backupFileName("txt", now), recipesToText(householdRecipes(this.allRecipes), now), "text/plain;charset=utf-8");
+      this.showToast("Recettes téléchargées 📄");
+    },
+
     // ------------------------------------------------ réglages du foyer (v0.5.5)
     async refreshHouseholdSettings() { this.householdSettings = await this.store.getHouseholdSettings(); },
     // value : "" = « Selon la recette », sinon un nombre de 1 à 12.

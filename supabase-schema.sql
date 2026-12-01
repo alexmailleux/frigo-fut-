@@ -310,6 +310,24 @@ create policy "cooked_log_family" on cooked_log for all
   with check (family_id = my_family_id());
 
 -- ============================================================================
+-- Réglages du foyer (v0.5.5, migration v055_family_settings) : une ligne par
+-- famille. default_servings = portions proposées à l'ouverture d'une recette
+-- (null = « Selon la recette »). Table séparée plutôt qu'une colonne de
+-- families : families n'a pas de policy de mise à jour (nom, code d'invitation).
+-- ============================================================================
+create table if not exists family_settings (
+  family_id uuid primary key references families(id) on delete cascade,
+  default_servings int check (default_servings between 1 and 12),
+  updated_at timestamptz not null default now()
+);
+alter table family_settings replica identity full;
+alter table family_settings enable row level security;
+drop policy if exists "family_settings_family" on family_settings;
+create policy "family_settings_family" on family_settings for all
+  using (family_id = my_family_id())
+  with check (family_id = my_family_id());
+
+-- ============================================================================
 -- Fonction pour rejoindre une famille via son code d'invitation
 -- (SECURITY DEFINER : nécessaire pour pouvoir chercher le code sans exposer
 -- la table families à une lecture publique)
@@ -345,7 +363,7 @@ begin
   foreach t in array array[
     'weekly_selections', 'list_overrides', 'fridge_items',
     'custom_recipes', 'recipe_overrides', 'quantity_overrides', 'favorites',
-    'week_ideas', 'custom_ingredients', 'cooked_log'
+    'week_ideas', 'custom_ingredients', 'cooked_log', 'family_settings'
   ]
   loop
     if not exists (

@@ -638,6 +638,19 @@
             <button class="btn btn-primary btn-block" @click="saveProfileForm">Enregistrer</button>
           </div>
 
+          <!-- Réglages du foyer (v0.5.5) -->
+          <div class="card mt-16">
+            <h2>🍽️ Réglages du foyer</h2>
+            <div class="field">
+              <label class="field-label" for="default-servings">Portions par défaut</label>
+              <select id="default-servings" class="input" :value="householdSettings.defaultServings || ''" @change="setDefaultServings($event.target.value)">
+                <option value="">Selon la recette</option>
+                <option v-for="n in householdServingsOptions" :key="n" :value="n">{{ n }} portion{{ n > 1 ? 's' : '' }}</option>
+              </select>
+            </div>
+            <p class="text-light" style="font-size:12px;margin:0;">Nombre proposé quand tu ouvres une recette qui n'est pas encore dans ta semaine. Tu peux toujours le changer avec − / +.<span v-if="storeMode==='supabase'"> Partagé avec ton foyer.</span></p>
+          </div>
+
           <!-- Famille (Supabase uniquement) -->
           <div class="card mt-16" v-if="storeMode==='supabase'">
             <h2>Famille</h2>

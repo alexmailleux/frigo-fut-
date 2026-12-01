@@ -31,7 +31,8 @@ const LS_KEYS = {
   weekIdeas: "repas_local_week_ideas",
   sortPrefs: "repas_sort_prefs",
   customIngredients: "repas_local_custom_ingredients",
-  cookedLog: "repas_local_cooked_log"
+  cookedLog: "repas_local_cooked_log",
+  householdSettings: "repas_local_household_settings"
 };
 
 function lsGet(key, fallback) {
@@ -131,6 +132,16 @@ const LocalStore = {
     const list = lsGet(LS_KEYS.cookedLog, []).filter(e => e.id !== id);
     lsSet(LS_KEYS.cookedLog, list);
     return list;
+  },
+
+  // Réglages du foyer (v0.5.5) : { defaultServings: null | 1–12 }.
+  async getHouseholdSettings() {
+    return { defaultServings: null, ...lsGet(LS_KEYS.householdSettings, {}) };
+  },
+  async saveHouseholdSettings(settings) {
+    const next = { defaultServings: settings.defaultServings ?? null };
+    lsSet(LS_KEYS.householdSettings, next);
+    return next;
   },
 
   async getOverrides() {
@@ -507,6 +518,27 @@ function makeSupaStore(client) {
       return this.getCookedLog();
     },
 
+    // Réglages du foyer (v0.5.5), table family_settings. Table absente ou erreur de lecture :
+    // réglages par défaut (l'app fonctionne sans). L'enregistrement signale l'erreur à l'appelant.
+    async getHouseholdSettings() {
+      const empty = { defaultServings: null };
+      if (!currentFamilyId) return empty;
+      const { data, error } = await client.from("family_settings").select("default_servings")
+        .eq("family_id", currentFamilyId).maybeSingle();
+      if (error) { console.info("Réglages du foyer indisponibles", error); return empty; }
+      return { defaultServings: data ? data.default_servings : null };
+    },
+    async saveHouseholdSettings(settings) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { error } = await client.from("family_settings").upsert({
+        family_id: currentFamilyId,
+        default_servings: settings.defaultServings ?? null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "family_id" });
+      if (error) throw error;
+      return this.getHouseholdSettings();
+    },
+
     async getOverrides() {
       if (!currentFamilyId) return { removed: [], manual: [] };
       const { data, error } = await client.from("list_overrides").select("*").eq("family_id", currentFamilyId);
@@ -786,7 +818,11 @@ function makeSupaStore(client) {
       const cookedChannel = client.channel("family-cooked-" + currentFamilyId)
         .on("postgres_changes", { event: "*", schema: "public", table: "cooked_log", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .subscribe();
-      return () => { client.removeChannel(channel); client.removeChannel(cookedChannel); };
+      // Réglages du foyer (v0.5.5) : canal séparé aussi, tant que la table peut manquer.
+      const settingsChannel = client.channel("family-settings-" + currentFamilyId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "family_settings", filter: `family_id=eq.${currentFamilyId}` }, callback)
+        .subscribe();
+      return () => { client.removeChannel(channel); client.removeChannel(cookedChannel); client.removeChannel(settingsChannel); };
     }
   };
 }

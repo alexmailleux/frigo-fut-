@@ -12,7 +12,7 @@ import Fuse from 'fuse.js';
 import { createStore, loadSortPrefs, saveSortPrefs } from './store.js';
 import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
-import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX } from './recipe-lines.js';
+import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
@@ -144,6 +144,8 @@ const app = Vue.createApp({
       // popularité & statistiques (v0.5.4)
       cookedLog: [],          // [{ id, kind: 'recipe'|'idea', refId, cookedAt }]
       accountTab: "stats",    // 'stats' | 'profil' | 'ingredients'
+      householdSettings: { defaultServings: null }, // réglages du foyer (v0.5.5)
+      householdServingsOptions: Array.from({ length: HOUSEHOLD_SERVINGS_MAX }, (_, i) => i + 1),
       statsPeriod: DEFAULT_PERIOD,
       statsCustomStart: "",
       statsCustomEnd: "",
@@ -545,6 +547,22 @@ const app = Vue.createApp({
       return Math.max(4, Math.round((count / max) * 100)) + "%";
     },
     async refreshCookedLog() { this.cookedLog = await this.store.getCookedLog(); },
+    // ------------------------------------------------ réglages du foyer (v0.5.5)
+    async refreshHouseholdSettings() { this.householdSettings = await this.store.getHouseholdSettings(); },
+    // value : "" = « Selon la recette », sinon un nombre de 1 à 12.
+    async setDefaultServings(value) {
+      const previous = this.householdSettings;
+      const defaultServings = cleanDefaultServings(value);
+      this.householdSettings = { ...previous, defaultServings };
+      try {
+        this.householdSettings = await this.store.saveHouseholdSettings({ ...previous, defaultServings });
+        this.showToast(defaultServings ? `Portions par défaut : ${defaultServings}` : "Portions selon la recette");
+      } catch (e) {
+        console.info("Réglage du foyer non enregistré", e);
+        this.householdSettings = previous;
+        this.showToast("Réglage indisponible pour l'instant");
+      }
+    },
     // Ajoute une cuisson au journal. Ne bloque jamais « Cuisiné » : renvoie false en cas d'échec.
     async recordCooked(kind, refId) {
       try {
@@ -990,7 +1008,7 @@ const app = Vue.createApp({
       await Promise.all([
         this.refreshWeekSelections(), this.refreshOverrides(),
         this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites(),
-        this.refreshWeekIdeas(), this.refreshCookedLog()
+        this.refreshWeekIdeas(), this.refreshCookedLog(), this.refreshHouseholdSettings()
       ]);
     },
     subscribeRealtime() {
@@ -1030,6 +1048,7 @@ const app = Vue.createApp({
       this.fridgeItems = {};
       this.weekIdeas = [];
       this.cookedLog = [];
+      this.householdSettings = { defaultServings: null };
       this.accountTab = "stats";
     },
 
@@ -1094,7 +1113,7 @@ const app = Vue.createApp({
         return;
       }
       const existing = this.weekSelections.find(s => s.recipeId === id);
-      this.modalServings = existing ? existing.servings : (this.recipeById(id)?.baseServings || 2);
+      this.modalServings = initialServings({ existing, recipe: this.recipeById(id), householdDefault: this.householdSettings.defaultServings });
       this.openRecipeId = id;
     },
     closeModal() { this.openRecipeId = null; },

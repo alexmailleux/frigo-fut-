@@ -1,6 +1,6 @@
 // node scripts/test-cooked.mjs — journal des cuissons, périodes, classements, tris (v0.5.4)
 import assert from 'node:assert/strict';
-import { periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, UNSPECIFIED } from '../js/cooked-logic.js';
+import { periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, UNSPECIFIED, daysSince, forgottenRecipes, FORGOTTEN_DAYS, FORGOTTEN_MAX } from '../js/cooked-logic.js';
 import { sortRecipes, cleanSortPrefs } from '../js/tri-logic.js';
 
 const failures = [];
@@ -81,6 +81,48 @@ t('nouveaux tris mémorisables', () => {
   assert.equal(cleanSortPrefs({ recipes: { by: 'popularity' } }).recipes.by, 'popularity');
   assert.equal(cleanSortPrefs({ recipes: { by: 'lastCooked' } }).recipes.by, 'lastCooked');
 });
+
+// Plats oubliés (v0.5.5)
+t('jours écoulés : jours calendaires, heure locale', () => {
+  assert.equal(daysSince(D(2026, 12, 1, 8).toISOString(), now), 0);
+  assert.equal(daysSince(D(2026, 11, 30, 23).toISOString(), now), 1);
+  assert.equal(daysSince(D(2026, 11, 1).toISOString(), now), 30);
+  assert.equal(daysSince(D(2025, 12, 1).toISOString(), now), 365);
+});
+t('jours écoulés : passage à l\'heure d\'été sans décalage', () => {
+  assert.equal(daysSince(D(2026, 3, 28).toISOString(), D(2026, 3, 30, 9)), 2);
+});
+t('seuil et maximum par défaut', () => { assert.equal(FORGOTTEN_DAYS, 30); assert.equal(FORGOTTEN_MAX, 5); });
+{
+  const flog = [
+    E('a1', 'recipe', 'old', D(2026, 9, 1)), E('a2', 'recipe', 'old', D(2026, 9, 10)),
+    E('b1', 'recipe', 'oldest', D(2026, 8, 1)),
+    E('c1', 'recipe', 'tie1', D(2026, 10, 15)),
+    E('d1', 'recipe', 'tie2', D(2026, 10, 15, 18)), E('d2', 'recipe', 'tie2', D(2026, 10, 2)),
+    E('e1', 'recipe', 'recent', D(2026, 11, 20)), E('e2', 'recipe', 'recent', D(2026, 8, 1)),
+    E('f1', 'recipe', 'limit', D(2026, 11, 1)), E('g1', 'recipe', 'under', D(2026, 11, 2)),
+    E('h1', 'recipe', 'inweek', D(2026, 7, 1)), E('i1', 'recipe', 'gone', D(2026, 7, 1)),
+    E('j1', 'idea', 'tpl-soupe', D(2026, 6, 1))
+  ];
+  const opts = { now, exists: (id) => id !== 'gone', exclude: ['inweek'] };
+  t('plats oubliés : 30 jours ou plus, plus ancienne d\'abord, égalité par nombre', () => {
+    const r = forgottenRecipes(flog, { ...opts, limit: 10 });
+    assert.deepEqual(r.map((x) => x.refId), ['oldest', 'old', 'tie2', 'tie1', 'limit']);
+    assert.deepEqual(r[1], { refId: 'old', count: 2, last: D(2026, 9, 10).toISOString(), days: 82 });
+  });
+  t('plats oubliés : 5 au maximum par défaut', () => {
+    const many = Array.from({ length: 8 }, (_, i) => E('m' + i, 'recipe', 'm' + i, D(2026, 1, 1 + i)));
+    assert.equal(forgottenRecipes(many, { now }).length, 5);
+    assert.deepEqual(forgottenRecipes(many, { now }).map((x) => x.refId), ['m0', 'm1', 'm2', 'm3', 'm4']);
+  });
+  t('plats oubliés : journal vide ou absent', () => {
+    assert.deepEqual(forgottenRecipes([], { now }), []);
+    assert.deepEqual(forgottenRecipes(null, { now }), []);
+  });
+  t('plats oubliés : seuil réglable', () => {
+    assert.deepEqual(forgottenRecipes(flog, { ...opts, minDays: 100, limit: 10 }).map((x) => x.refId), ['oldest']);
+  });
+}
 
 if (failures.length) { console.error('ÉCHECS :\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('test-cooked : tout est bon');

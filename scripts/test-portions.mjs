@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { RECIPES } from '../js/recipes-data.js';
 import { scaledQty } from '../js/utils.js';
-import { nextServings, harmonizeServings, normalizeRecipe, aggregateRecipeLines, BASE_MIN, BASE_MAX } from '../js/recipe-lines.js';
+import { nextServings, harmonizeServings, normalizeRecipe, aggregateRecipeLines, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from '../js/recipe-lines.js';
 
 const failures = [];
 const t = (label, fn) => { try { fn(); } catch (e) { failures.push(label + ' : ' + e.message.split('\n').slice(0, 4).join(' ')); } };
@@ -64,6 +64,22 @@ t('liste de courses : une recette pour 2 ajoutée à 4 double les besoins', () =
   const total = (rec, servings) => aggregateRecipeLines([{ recipe: rec, servings }]).reduce((a, n) => a + n.totalQty, 0);
   const atTwo = total(r, 2);
   assert.ok(atTwo > 0 && Math.abs(total(r, 4) - 2 * atTwo) < 1e-9);
+});
+
+// Portions par défaut du foyer (v0.5.5)
+t('réglage du foyer : entier de 1 à 12, sinon « Selon la recette » (null)', () => {
+  assert.equal(HOUSEHOLD_SERVINGS_MAX, 12);
+  assert.equal(cleanDefaultServings(3), 3); assert.equal(cleanDefaultServings('6'), 6);
+  assert.equal(cleanDefaultServings(1), 1); assert.equal(cleanDefaultServings(12), 12);
+  for (const v of [null, undefined, '', 0, 13, -2, 2.5, 'abc', NaN]) assert.equal(cleanDefaultServings(v), null, String(v));
+});
+t('portions proposées à l\'ouverture d\'une recette', () => {
+  const recipe = { baseServings: 6 };
+  assert.equal(initialServings({ recipe }), 6, 'sans réglage : portions de base');
+  assert.equal(initialServings({ recipe, householdDefault: 2 }), 2, 'réglage du foyer');
+  assert.equal(initialServings({ recipe, householdDefault: 2, existing: { servings: 9 } }), 9, 'déjà dans la semaine : inchangé');
+  assert.equal(initialServings({ recipe, householdDefault: 'x' }), 6, 'réglage invalide ignoré');
+  assert.equal(initialServings({}), 2, 'recette inconnue');
 });
 
 if (failures.length) { console.error('ÉCHECS (' + failures.length + ') :\n' + failures.join('\n')); process.exit(1); }

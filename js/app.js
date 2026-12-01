@@ -12,9 +12,10 @@ import Fuse from 'fuse.js';
 import { createStore, loadSortPrefs, saveSortPrefs } from './store.js';
 import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
-import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX } from './recipe-lines.js';
+import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
-import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate } from './cooked-logic.js';
+import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
+import { buildBackup, backupFileName, householdRecipes, recipesToText } from './backup-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -69,6 +70,7 @@ const app = Vue.createApp({
       showFridgeOnly: false,
       showNeverCooked: false,
       videFrigoOpen: true,
+      forgottenOpen: true,    // ruban « À refaire ? » (v0.5.5)
       openTemplateId: null,
       recipeSearchQuery: "",
       recipeNameFocused: false,
@@ -143,6 +145,8 @@ const app = Vue.createApp({
       // popularité & statistiques (v0.5.4)
       cookedLog: [],          // [{ id, kind: 'recipe'|'idea', refId, cookedAt }]
       accountTab: "stats",    // 'stats' | 'profil' | 'ingredients'
+      householdSettings: { defaultServings: null }, // réglages du foyer (v0.5.5)
+      householdServingsOptions: Array.from({ length: HOUSEHOLD_SERVINGS_MAX }, (_, i) => i + 1),
       statsPeriod: DEFAULT_PERIOD,
       statsCustomStart: "",
       statsCustomEnd: "",
@@ -498,6 +502,13 @@ const app = Vue.createApp({
     // ------------------------------------------------ popularité & statistiques (v0.5.4)
     // Nombre de fois et dernière date, sur tout le journal (cartes, fiche, tris).
     recipeCookStats() { return statsByRef(this.cookedLog, "recipe"); },
+    // Plats pas cuisinés depuis longtemps (v0.5.5) : ruban « À refaire ? » de l'onglet Recettes.
+    forgottenSuggestions() {
+      return forgottenRecipes(this.cookedLog, {
+        exists: id => !!this.recipeById(id),
+        exclude: this.weekSelections.map(s => s.recipeId)
+      }).map(x => ({ ...x, recipe: this.recipeById(x.refId) }));
+    },
     statsRange() {
       return periodRange(this.statsPeriod, new Date(), { start: this.statsCustomStart, end: this.statsCustomEnd });
     },
@@ -513,6 +524,7 @@ const app = Vue.createApp({
       return ranking(this.statsLog, "idea", id => FRIDGE_TEMPLATES.some(t => t.id === id))
         .map(x => ({ ...x, tpl: FRIDGE_TEMPLATES.find(t => t.id === x.refId) }));
     },
+    householdRecipeCount() { return householdRecipes(this.allRecipes).length; },
     statsProteinBreakdown() { return breakdown(this.statsLog, id => this.recipeById(id), PROTEIN_TAGS); },
     statsOriginBreakdown() { return breakdown(this.statsLog, id => this.recipeById(id), ORIGIN_TAGS); }
   },
@@ -537,6 +549,60 @@ const app = Vue.createApp({
       return Math.max(4, Math.round((count / max) * 100)) + "%";
     },
     async refreshCookedLog() { this.cookedLog = await this.store.getCookedLog(); },
+    // ------------------------------------------------ sauvegarde (v0.5.5)
+    // Crée le fichier dans le navigateur et le propose au téléchargement (rien n'est envoyé).
+    downloadFile(name, text, type) {
+      const url = URL.createObjectURL(new Blob([text], { type }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    // Relit les données depuis le stockage pour sauvegarder l'état le plus récent.
+    async downloadBackup() {
+      try {
+        const s = this.store;
+        const [customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
+          fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings] = await Promise.all([
+          s.getCustomRecipes(), s.getRecipeOverrides(), s.getFavorites(), s.getWeekSelections(), s.getWeekIdeas(),
+          s.getOverrides(), s.getFridgeItems(), s.getQuantityOverrides(), s.getCustomIngredients(),
+          s.getCookedLog(), s.getHouseholdSettings()
+        ]);
+        const now = new Date();
+        const backup = buildBackup({
+          data: { customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
+            fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings },
+          mode: this.storeMode, familyName: this.family?.name, now
+        });
+        this.downloadFile(backupFileName("json", now), JSON.stringify(backup, null, 2), "application/json");
+        this.showToast("Sauvegarde téléchargée 💾");
+      } catch (e) {
+        console.info("Sauvegarde impossible", e);
+        this.showToast("Sauvegarde impossible pour l'instant");
+      }
+    },
+    downloadRecipesText() {
+      const now = new Date();
+      this.downloadFile(backupFileName("txt", now), recipesToText(householdRecipes(this.allRecipes), now), "text/plain;charset=utf-8");
+      this.showToast("Recettes téléchargées 📄");
+    },
+
+    // ------------------------------------------------ réglages du foyer (v0.5.5)
+    async refreshHouseholdSettings() { this.householdSettings = await this.store.getHouseholdSettings(); },
+    // value : "" = « Selon la recette », sinon un nombre de 1 à 12.
+    async setDefaultServings(value) {
+      const previous = this.householdSettings;
+      const defaultServings = cleanDefaultServings(value);
+      this.householdSettings = { ...previous, defaultServings };
+      try {
+        this.householdSettings = await this.store.saveHouseholdSettings({ ...previous, defaultServings });
+        this.showToast(defaultServings ? `Portions par défaut : ${defaultServings}` : "Portions selon la recette");
+      } catch (e) {
+        console.info("Réglage du foyer non enregistré", e);
+        this.householdSettings = previous;
+        this.showToast("Réglage indisponible pour l'instant");
+      }
+    },
     // Ajoute une cuisson au journal. Ne bloque jamais « Cuisiné » : renvoie false en cas d'échec.
     async recordCooked(kind, refId) {
       try {
@@ -601,6 +667,9 @@ const app = Vue.createApp({
     },
     toggleFridgeOnly() { this.showFridgeOnly = !this.showFridgeOnly; },
     toggleVideFrigo() { this.videFrigoOpen = !this.videFrigoOpen; },
+    toggleForgotten() { this.forgottenOpen = !this.forgottenOpen; },
+    // « Il y a 45 jours · 3× »
+    forgottenLabel(x) { return `Il y a ${x.days} jour${x.days > 1 ? "s" : ""} · ${x.count}×`; },
     setSortBy(val) {
       this.sortBy = val;
       this.rememberSorts();
@@ -979,7 +1048,7 @@ const app = Vue.createApp({
       await Promise.all([
         this.refreshWeekSelections(), this.refreshOverrides(),
         this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites(),
-        this.refreshWeekIdeas(), this.refreshCookedLog()
+        this.refreshWeekIdeas(), this.refreshCookedLog(), this.refreshHouseholdSettings()
       ]);
     },
     subscribeRealtime() {
@@ -1019,6 +1088,7 @@ const app = Vue.createApp({
       this.fridgeItems = {};
       this.weekIdeas = [];
       this.cookedLog = [];
+      this.householdSettings = { defaultServings: null };
       this.accountTab = "stats";
     },
 
@@ -1083,7 +1153,7 @@ const app = Vue.createApp({
         return;
       }
       const existing = this.weekSelections.find(s => s.recipeId === id);
-      this.modalServings = existing ? existing.servings : (this.recipeById(id)?.baseServings || 2);
+      this.modalServings = initialServings({ existing, recipe: this.recipeById(id), householdDefault: this.householdSettings.defaultServings });
       this.openRecipeId = id;
     },
     closeModal() { this.openRecipeId = null; },

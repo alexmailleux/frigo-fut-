@@ -21,6 +21,25 @@ export function nextServings(current, delta) {
   return Math.max(1, Number(current) + delta);
 }
 
+/* Portions par défaut du foyer (v0.5.5) : null = « Selon la recette ». */
+export const HOUSEHOLD_SERVINGS_MAX = 12;
+
+/** Réglage valide : entier de 1 à 12 ; toute autre valeur donne null (« Selon la recette »). */
+export function cleanDefaultServings(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= HOUSEHOLD_SERVINGS_MAX ? n : null;
+}
+
+/**
+ * Portions proposées à l'ouverture d'une recette : celles de la semaine si elle y est déjà,
+ * sinon le réglage du foyer, sinon les portions de base de la recette.
+ */
+export function initialServings({ existing, recipe, householdDefault } = {}) {
+  if (existing) return existing.servings;
+  return cleanDefaultServings(householdDefault) ?? (recipe?.baseServings || 2);
+}
+
 export const BASE_MIN = 4;
 export const BASE_MAX = 8;
 

@@ -30,7 +30,8 @@ const LS_KEYS = {
   favorites: "repas_local_favorites",
   weekIdeas: "repas_local_week_ideas",
   sortPrefs: "repas_sort_prefs",
-  customIngredients: "repas_local_custom_ingredients"
+  customIngredients: "repas_local_custom_ingredients",
+  cookedLog: "repas_local_cooked_log"
 };
 
 function lsGet(key, fallback) {
@@ -113,6 +114,22 @@ const LocalStore = {
   async removeWeekIdea(id) {
     const list = lsGet(LS_KEYS.weekIdeas, []).filter(i => i.id !== id);
     lsSet(LS_KEYS.weekIdeas, list);
+    return list;
+  },
+
+  // Journal des cuissons (v0.5.4) : une entrée par clic « Cuisiné ».
+  async getCookedLog() {
+    return lsGet(LS_KEYS.cookedLog, []);
+  },
+  async addCookedEntry(kind, refId) {
+    const list = lsGet(LS_KEYS.cookedLog, []);
+    list.push({ id: "cook-" + uid(), kind, refId, cookedAt: new Date().toISOString() });
+    lsSet(LS_KEYS.cookedLog, list);
+    return list;
+  },
+  async removeCookedEntry(id) {
+    const list = lsGet(LS_KEYS.cookedLog, []).filter(e => e.id !== id);
+    lsSet(LS_KEYS.cookedLog, list);
     return list;
   },
 
@@ -468,6 +485,28 @@ function makeSupaStore(client) {
       return this.getWeekIdeas();
     },
 
+    // Journal des cuissons (v0.5.4). Table absente ou erreur de lecture : journal vide (l'app
+    // fonctionne sans). L'ajout et le retrait signalent l'erreur à l'appelant.
+    async getCookedLog() {
+      if (!currentFamilyId) return [];
+      const { data, error } = await client.from("cooked_log").select("id, kind, ref_id, cooked_at")
+        .eq("family_id", currentFamilyId).order("cooked_at", { ascending: true });
+      if (error) { console.info("Journal des cuissons indisponible", error); return []; }
+      return data.map(d => ({ id: d.id, kind: d.kind, refId: d.ref_id, cookedAt: d.cooked_at }));
+    },
+    async addCookedEntry(kind, refId) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { error } = await client.from("cooked_log").insert({ family_id: currentFamilyId, kind, ref_id: refId });
+      if (error) throw error;
+      return this.getCookedLog();
+    },
+    async removeCookedEntry(id) {
+      if (!currentFamilyId) return [];
+      const { error } = await client.from("cooked_log").delete().eq("family_id", currentFamilyId).eq("id", id);
+      if (error) throw error;
+      return this.getCookedLog();
+    },
+
     async getOverrides() {
       if (!currentFamilyId) return { removed: [], manual: [] };
       const { data, error } = await client.from("list_overrides").select("*").eq("family_id", currentFamilyId);
@@ -742,7 +781,12 @@ function makeSupaStore(client) {
         .on("postgres_changes", { event: "*", schema: "public", table: "favorites", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .on("postgres_changes", { event: "*", schema: "public", table: "custom_ingredients", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .subscribe();
-      return () => client.removeChannel(channel);
+      // Canal séparé pour le journal des cuissons : si la table manquait au flux temps réel,
+      // la synchro des autres tables continuerait de fonctionner.
+      const cookedChannel = client.channel("family-cooked-" + currentFamilyId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "cooked_log", filter: `family_id=eq.${currentFamilyId}` }, callback)
+        .subscribe();
+      return () => { client.removeChannel(channel); client.removeChannel(cookedChannel); };
     }
   };
 }

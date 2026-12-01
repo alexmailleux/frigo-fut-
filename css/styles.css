@@ -925,3 +925,48 @@ label.field-label {
 .search-cell .dropdown-panel { z-index: 80; }
 .chip-sm { font-size: 12px; padding: 4px 10px; white-space: nowrap; flex-shrink: 0; }
 .active-chips { flex-wrap: nowrap; overflow-x: auto; }
+
+/* ==========================================================================
+   v0.5.4 — Popularité & statistiques
+   ========================================================================== */
+.recipe-card .meta.cook-meta { color: var(--coral-dark); margin-top: 2px; }
+.cook-line {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px;
+  font-size: 12.5px; font-weight: 700; color: var(--text-light);
+  background: var(--surface-alt); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 10px;
+}
+.cook-line .link-btn { font-size: 12px; padding: 0; }
+.modal-overlay.uncook-overlay { z-index: 120; }
+
+.account-tabs { margin-bottom: 16px; }
+.account-tabs button { font-size: 12.5px; padding: 9px 6px; line-height: 1.2; }
+
+.stats-dates { display: flex; gap: 8px; }
+.stats-note { font-size: 12px; margin: 10px 0 0; }
+.stat-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat-tile {
+  background: var(--coral-light); border-radius: var(--radius); padding: 14px 12px; text-align: center;
+}
+.stat-tile:nth-child(2) { background: var(--teal-light); }
+.stat-tile b { display: block; font-family: var(--font-heading); font-size: 28px; line-height: 1.1; color: var(--text); }
+.stat-tile small { font-size: 12px; font-weight: 700; color: var(--text-light); }
+
+.rank-row {
+  display: flex; align-items: center; gap: 8px; padding: 9px 0;
+  border-top: 1px solid var(--border); cursor: pointer; font-size: 13.5px;
+}
+.rank-row:first-of-type { border-top: none; }
+.rank-row-static { cursor: default; }
+.rank-num { width: 18px; text-align: right; font-weight: 800; color: var(--text-faint); flex: none; }
+.rank-emoji { font-size: 18px; flex: none; }
+.rank-title { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-count { font-weight: 800; color: var(--coral-dark); flex: none; }
+.rank-date { font-size: 11.5px; color: var(--text-faint); font-weight: 700; flex: none; min-width: 38px; text-align: right; }
+.rank-undo { font-size: 16px; padding: 0 2px; flex: none; }
+
+.bar-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+.bar-label { width: 108px; flex: none; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { flex: 1; height: 10px; background: var(--surface-alt); border-radius: var(--radius-pill); overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--coral); border-radius: var(--radius-pill); }
+.bar-fill-teal { background: var(--teal); }
+.bar-count { width: 24px; text-align: right; font-weight: 800; flex: none; }

@@ -668,6 +668,8 @@
             <p class="text-light" style="font-size:12px;margin:6px 0 12px;">Recettes ajoutées et modifiées, favoris, semaine, courses, Frigo, ingrédients ajoutés, cuissons, réglages du foyer.</p>
             <button class="btn btn-secondary btn-block" @click="downloadRecipesText">Télécharger mes recettes (.txt)</button>
             <p class="text-light" style="font-size:12px;margin:6px 0 0;">{{ householdRecipeCount }} recette{{ householdRecipeCount > 1 ? 's' : '' }} ajoutée{{ householdRecipeCount > 1 ? 's' : '' }} ou modifiée{{ householdRecipeCount > 1 ? 's' : '' }}, en texte lisible.</p>
+            <button class="btn btn-secondary btn-block mt-16" @click="downloadLibrarySql">Télécharger la bibliothèque (.sql)</button>
+            <p class="text-light" style="font-size:12px;margin:6px 0 0;">Les {{ libraryRecipes.length }} recettes de la bibliothèque, restaurables en collant le fichier dans l'éditeur SQL de Supabase.</p>
           </div>
 
           <!-- Famille (Supabase uniquement) -->

@@ -1,6 +1,7 @@
 // v0.6 — bibliothèque en base : conversion, copie locale, rafraîchissement.
 import assert from 'node:assert/strict';
 import { RECIPES } from '../js/recipes-data.js';
+import { librarySqlBackup, backupFileName } from '../js/backup-logic.js';
 import {
   mapLibraryRow, sortLibrary, readLibraryCache, writeLibraryCache, refreshLibrary,
   replaceLibraryRecipe, LIBRARY_CACHE_KEY,
@@ -61,5 +62,15 @@ assert.equal(r.status, 'unavailable', 'table vide = indisponible');
 const edited = { ...fromDb[1], title: 'Titre modifié' };
 const after = replaceLibraryRecipe(fromDb, edited);
 assert.equal(after[1].title, 'Titre modifié'); assert.equal(after.length, 125); assert.equal(fromDb[1].title, RECIPES[1].title);
+
+// 5. Sauvegarde .sql restaurable : le JSON embarqué redonne exactement la bibliothèque.
+const sql = librarySqlBackup(fromDb, new Date(2026, 11, 5));
+const m = sql.match(/\$(frigox*)\$([\s\S]*)\$\1\$/);
+assert.ok(m, 'bloc JSON trouvé');
+const back = JSON.parse(m[2]).map(r => mapLibraryRow(r));
+assert.deepEqual(back, RECIPES.map(r => ({ ...r })));
+assert.match(sql, /on conflict \(id\) do update/);
+assert.match(sql, /\(125 recettes\)/);
+assert.equal(backupFileName('sql', new Date(2026, 11, 5)), 'frigo-fute-bibliotheque-2026-12-05.sql');
 
 console.log('test-library : OK');

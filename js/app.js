@@ -15,7 +15,7 @@ import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnit
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
-import { buildBackup, backupFileName, householdRecipes, recipesToText } from './backup-logic.js';
+import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -584,6 +584,13 @@ const app = Vue.createApp({
         console.info("Sauvegarde impossible", e);
         this.showToast("Sauvegarde impossible pour l'instant");
       }
+    },
+    // v0.6 : bibliothèque entière en .sql restaurable (copie telle que chargée, sans les surcouches).
+    downloadLibrarySql() {
+      if (!this.libraryRecipes.length) { this.showToast("Bibliothèque pas encore chargée"); return; }
+      const now = new Date();
+      this.downloadFile(backupFileName("sql", now), librarySqlBackup(this.libraryRecipes, now), "application/sql;charset=utf-8");
+      this.showToast("Bibliothèque sauvegardée 📚");
     },
     downloadRecipesText() {
       const now = new Date();

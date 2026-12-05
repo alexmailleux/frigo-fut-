@@ -18,6 +18,7 @@ import {
   categorizeIngredient,
   uid,
 } from './utils.js';
+import { mapLibraryRow } from './library-logic.js';
 
 const LS_KEYS = {
   profile: "repas_local_profile",
@@ -62,6 +63,10 @@ function saveSortPrefs(prefs) {
 /* LocalStore                                                              */
 /* ---------------------------------------------------------------------- */
 const LocalStore = {
+  // v0.6 : la bibliothèque est en base ; sans Supabase, seule la copie locale peut servir.
+  async getLibraryStamp() { throw new Error("Bibliothèque disponible seulement avec Supabase"); },
+  async getLibraryRecipes() { return null; },
+
   mode: "local",
 
   async init() {
@@ -745,6 +750,34 @@ function makeSupaStore(client) {
       if (!currentFamilyId) return {};
       await client.from("recipe_overrides").delete().eq("family_id", currentFamilyId).eq("recipe_id", recipeId);
       return this.getRecipeOverrides();
+    },
+
+    // ------------------------------------------------ bibliothèque (v0.6, table library_recipes)
+    // Lecture ouverte (connecté ou non). Date de dernière modification : sert à la copie locale.
+    async getLibraryStamp() {
+      const { data, error } = await client.from("library_recipes")
+        .select("updated_at").order("updated_at", { ascending: false }).limit(1);
+      if (error) throw error;
+      return data && data[0] ? data[0].updated_at : null;
+    },
+    async getLibraryRecipes() {
+      const { data, error } = await client.from("library_recipes").select("*").order("number");
+      if (error) throw error;
+      return data.map(mapLibraryRow);
+    },
+    // Modification depuis l'app : réservée aux membres du foyer (policy RLS).
+    // Une modification refusée par la base ne renvoie aucune ligne, sans erreur : on la signale.
+    async updateLibraryRecipe(recipeId, data) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { data: rows, error } = await client.from("library_recipes").update({
+        title: data.title, subtitle: data.subtitle, base_servings: data.baseServings,
+        prep_minutes: data.prepMinutes, difficulty: data.difficulty, kcal: data.kcal,
+        tags: data.tags, emoji: data.emoji, ingredients: data.ingredients, steps: data.steps,
+        updated_by: currentUserId
+      }).eq("id", recipeId).select("*");
+      if (error) throw error;
+      if (!rows || !rows.length) throw new Error("Modification de la bibliothèque refusée pour ce compte.");
+      return { recipe: mapLibraryRow(rows[0]), stamp: rows[0].updated_at };
     },
     async importRecipeFromUrl(url) {
       const { data, error } = await client.functions.invoke("import-recipe", { body: { url } });

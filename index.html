@@ -108,6 +108,15 @@
       <!-- ============================= TAB: RECETTES ============================= -->
       <section v-show="activeTab==='recettes'">
 
+        <!-- v0.6 : bibliothèque en base -->
+        <div v-if="libraryStatus==='unavailable'" class="empty-state">
+          <span class="emoji">📡</span>
+          <h3>Recettes indisponibles</h3>
+          <p>Connecte-toi à internet : la bibliothèque se charge une première fois, puis reste disponible hors ligne.</p>
+          <button class="btn btn-primary mt-16" @click="retryLibrary">Réessayer</button>
+        </div>
+        <p v-else-if="libraryStatus==='offline'" class="library-offline">📴 Hors ligne : recettes de la dernière connexion.</p>
+
         <!-- Deux barres distinctes : nom de recette / ingrédient -->
         <div class="search-row">
           <div class="dropdown-wrap search-cell">
@@ -659,6 +668,8 @@
             <p class="text-light" style="font-size:12px;margin:6px 0 12px;">Recettes ajoutées et modifiées, favoris, semaine, courses, Frigo, ingrédients ajoutés, cuissons, réglages du foyer.</p>
             <button class="btn btn-secondary btn-block" @click="downloadRecipesText">Télécharger mes recettes (.txt)</button>
             <p class="text-light" style="font-size:12px;margin:6px 0 0;">{{ householdRecipeCount }} recette{{ householdRecipeCount > 1 ? 's' : '' }} ajoutée{{ householdRecipeCount > 1 ? 's' : '' }} ou modifiée{{ householdRecipeCount > 1 ? 's' : '' }}, en texte lisible.</p>
+            <button class="btn btn-secondary btn-block mt-16" @click="downloadLibrarySql">Télécharger la bibliothèque (.sql)</button>
+            <p class="text-light" style="font-size:12px;margin:6px 0 0;">Les {{ libraryRecipes.length }} recettes de la bibliothèque, restaurables en collant le fichier dans l'éditeur SQL de Supabase.</p>
           </div>
 
           <!-- Famille (Supabase uniquement) -->
@@ -1053,6 +1064,7 @@
           </div>
           <button class="link-btn" @click="addStepRow">+ Ajouter une étape</button>
 
+          <p v-if="editingRecipeId && storeMode==='supabase' && !customRecipes.some(r=>r.id===editingRecipeId)" class="library-offline mt-24">📚 Recette de la bibliothèque : la modification vaut pour tout le foyer.</p>
           <button class="btn btn-primary btn-block mt-24" @click="saveRecipeForm">Enregistrer la recette</button>
           <button v-if="editingRecipeId && !customRecipes.some(r=>r.id===editingRecipeId) && recipeOverrides[editingRecipeId]"
                   class="btn btn-ghost btn-block" @click="resetRecipeOverride">↺ Rétablir la version d'origine</button>

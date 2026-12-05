@@ -1,4 +1,4 @@
-import { RECIPES } from './recipes-data.js';
+import { readLibraryCache, writeLibraryCache, refreshLibrary, replaceLibraryRecipe } from './library-logic.js';
 import {
   normalizeKey,
   scaledQty,
@@ -15,7 +15,7 @@ import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnit
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
-import { buildBackup, backupFileName, householdRecipes, recipesToText } from './backup-logic.js';
+import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -98,6 +98,10 @@ const app = Vue.createApp({
       // recettes
       customRecipes: [],
       recipeOverrides: {},
+      // v0.6 : bibliothèque chargée depuis Supabase (copie locale pour le hors-ligne)
+      libraryRecipes: [],
+      libraryStamp: null,
+      libraryStatus: "loading", // loading | fresh | cache | offline | unavailable
       favoriteRecipeIds: [],
       weekSelections: [], // [{recipeId, servings}]
       openRecipeId: null,
@@ -181,7 +185,7 @@ const app = Vue.createApp({
 
     allRecipes() {
       void this.customIngredients; // les noms unifiés dépendent du référentiel complété
-      const base = RECIPES.map(r => {
+      const base = this.libraryRecipes.map(r => {
         const ov = this.recipeOverrides[r.id];
         return ov ? { ...r, ...ov, id: r.id, isCustom: false, hasOverride: true } : r;
       });
@@ -580,6 +584,13 @@ const app = Vue.createApp({
         console.info("Sauvegarde impossible", e);
         this.showToast("Sauvegarde impossible pour l'instant");
       }
+    },
+    // v0.6 : bibliothèque entière en .sql restaurable (copie telle que chargée, sans les surcouches).
+    downloadLibrarySql() {
+      if (!this.libraryRecipes.length) { this.showToast("Bibliothèque pas encore chargée"); return; }
+      const now = new Date();
+      this.downloadFile(backupFileName("sql", now), librarySqlBackup(this.libraryRecipes, now), "application/sql;charset=utf-8");
+      this.showToast("Bibliothèque sauvegardée 📚");
     },
     downloadRecipesText() {
       const now = new Date();
@@ -1010,9 +1021,14 @@ const app = Vue.createApp({
       const raw = await this.store.getWeekSelections();
       const valid = [];
       let orphanCount = 0;
+      // v0.6 : on ne retire une recette de la semaine que si la bibliothèque est sûre (à jour avec la
+      // base). Bibliothèque indisponible ou copie peut-être ancienne : on masque sans rien supprimer.
+      const libraryTrusted = this.libraryStatus === "fresh" || this.libraryStatus === "cache";
       for (const sel of raw) {
         if (this.recipeById(sel.recipeId)) {
           valid.push(sel);
+        } else if (!libraryTrusted) {
+          continue;
         } else {
           orphanCount++;
           try { await this.store.removeWeekSelection(sel.recipeId); } catch (e) { /* tant pis, on la masque quand même côté affichage */ }
@@ -1031,6 +1047,31 @@ const app = Vue.createApp({
     },
     async refreshFridge() { this.fridgeItems = await this.store.getFridgeItems(); },
     async refreshCustomRecipes() { this.customRecipes = await this.store.getCustomRecipes(); },
+    // v0.6 : copie locale affichée tout de suite, puis vérification de la date en base ;
+    // rechargement complet seulement si la bibliothèque a changé.
+    async loadLibrary() {
+      const storage = window.localStorage;
+      const cached = readLibraryCache(storage);
+      if (cached && !this.libraryRecipes.length) {
+        this.libraryRecipes = cached.recipes;
+        this.libraryStamp = cached.stamp;
+      }
+      const res = await refreshLibrary({
+        cached,
+        fetchStamp: () => this.store.getLibraryStamp(),
+        fetchAll: () => this.store.getLibraryRecipes(),
+      });
+      this.libraryRecipes = res.recipes;
+      this.libraryStamp = res.stamp;
+      this.libraryStatus = res.status;
+      if (res.status === "fresh") writeLibraryCache(storage, res.stamp, res.recipes);
+    },
+    async retryLibrary() {
+      this.libraryStatus = "loading";
+      await this.loadLibrary();
+      if (this.libraryStatus === "unavailable") { this.showToast("Toujours pas de connexion"); return; }
+      if (this.storeMode === "local" || this.session) await this.refreshAll();
+    },
     async refreshRecipeOverrides() { this.recipeOverrides = await this.store.getRecipeOverrides(); },
     async refreshQuantityOverrides() { this.quantityOverrides = await this.store.getQuantityOverrides(); },
     async refreshFavorites() { this.favoriteRecipeIds = await this.store.getFavorites(); },
@@ -1560,6 +1601,17 @@ const app = Vue.createApp({
           if (isCustom) {
             await this.store.updateCustomRecipe(this.editingRecipeId, payload);
             await this.refreshCustomRecipes();
+          } else if (this.storeMode === "supabase") {
+            // v0.6 : modification directe de la bibliothèque (tout le foyer). Si la recette avait
+            // une ancienne surcouche, le formulaire la contenait : elle est fusionnée puis retirée.
+            const { recipe, stamp } = await this.store.updateLibraryRecipe(this.editingRecipeId, payload);
+            this.libraryRecipes = replaceLibraryRecipe(this.libraryRecipes, recipe);
+            this.libraryStamp = stamp;
+            writeLibraryCache(window.localStorage, stamp, this.libraryRecipes);
+            if (this.recipeOverrides[this.editingRecipeId]) {
+              try { await this.store.deleteRecipeOverride(this.editingRecipeId); } catch (e) { /* la surcouche reste affichée */ }
+              await this.refreshRecipeOverrides();
+            }
           } else {
             await this.store.saveRecipeOverride(this.editingRecipeId, payload);
             await this.refreshRecipeOverrides();
@@ -1589,6 +1641,7 @@ const app = Vue.createApp({
     this.store = createStore();
     const info = await this.store.init();
     this.storeMode = info.mode;
+    await this.loadLibrary();
 
     if (this.storeMode === "local") {
       this.profile = await this.store.getProfile();

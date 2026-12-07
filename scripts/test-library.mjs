@@ -2,9 +2,11 @@
 import assert from 'node:assert/strict';
 import { RECIPES } from '../js/recipes-data.js';
 import { librarySqlBackup, backupFileName } from '../js/backup-logic.js';
+import { readFileSync } from 'node:fs';
 import {
   mapLibraryRow, sortLibrary, readLibraryCache, writeLibraryCache, refreshLibrary,
   replaceLibraryRecipe, LIBRARY_CACHE_KEY,
+  splitWeekSelections, shouldRecheckLibrary, recheckLibrary,
 } from '../js/library-logic.js';
 
 // Même conversion que scripts/export-library-sql.mjs (fichier → ligne de la base).
@@ -72,5 +74,58 @@ assert.deepEqual(back, RECIPES.map(r => ({ ...r })));
 assert.match(sql, /on conflict \(id\) do update/);
 assert.match(sql, /\(125 recettes\)/);
 assert.equal(backupFileName('sql', new Date(2026, 11, 5)), 'frigo-fute-bibliotheque-2026-12-05.sql');
+
+// 6. Incident du 07/12/2026 : un onglet resté ouvert avec une copie périmée de la bibliothèque
+//    supprimait de la semaine, pour tout le foyer, les recettes ajoutées entre-temps (lot D).
+//    La semaine ne doit plus jamais perdre une recette parce qu'une copie locale est ancienne.
+const carbonara = { ...fromDb[0], id: 'carbonara-romaine-traditionnelle', number: 130, title: 'Carbonara romaine traditionnelle' };
+const cookies = { ...fromDb[0], id: 'cookies-moelleux-aux-pepites-de-chocolat', number: 131, title: 'Cookies moelleux' };
+const week = [
+  { recipeId: fromDb[5].id, servings: 4 },
+  { recipeId: carbonara.id, servings: 2 },
+  { recipeId: cookies.id, servings: 6 },
+];
+const staleIds = new Set(fromDb.map(x => x.id));            // copie d'avant le lot D
+let s = splitWeekSelections(week, id => staleIds.has(id));
+assert.deepEqual(s.visible.map(x => x.recipeId), [fromDb[5].id], 'copie périmée : une seule recette affichée');
+assert.deepEqual(s.hidden.map(x => x.recipeId), [carbonara.id, cookies.id], 'les deux autres sont masquées, pas perdues');
+assert.equal(week.length, 3, 'la liste d\'origine n\'est pas modifiée');
+
+// Garde-fou : la fonction qui filtre la semaine dans l'app ne doit plus supprimer en base.
+const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+const start = appSrc.indexOf('async refreshWeekSelections()');
+assert.ok(start > 0, 'refreshWeekSelections trouvée');
+const body = appSrc.slice(start, appSrc.indexOf('async refreshOverrides()', start));
+assert.ok(!/removeWeekSelection/.test(body), 'refreshWeekSelections ne supprime jamais en base');
+
+// 7. Rechargement de la bibliothèque (une copie en mémoire est comparée à la base)
+const dbAll = sortLibrary([...fromDb, carbonara, cookies]);
+let calls = 0;
+const fetchAll2 = async () => { calls++; return dbAll; };
+const current = { stamp: 's1', recipes: fromDb };
+
+let rc = await recheckLibrary({ current, fetchStamp: async () => 's2', fetchAll: fetchAll2 });
+assert.equal(rc.changed, true); assert.equal(rc.recipes.length, 127); assert.equal(rc.stamp, 's2'); assert.equal(calls, 1);
+const freshIds = new Set(rc.recipes.map(x => x.id));
+s = splitWeekSelections(week, id => freshIds.has(id));
+assert.equal(s.visible.length, 3, 'après rechargement, les trois recettes réapparaissent');
+assert.equal(s.hidden.length, 0);
+
+rc = await recheckLibrary({ current, fetchStamp: async () => 's1', fetchAll: fetchAll2 });
+assert.equal(rc.changed, false); assert.equal(rc.status, 'cache'); assert.equal(calls, 1, 'même date : aucun rechargement');
+
+rc = await recheckLibrary({ current, fetchStamp: fail, fetchAll: fetchAll2 });
+assert.equal(rc.changed, false, 'base injoignable : on garde la copie en mémoire');
+rc = await recheckLibrary({ current, fetchStamp: async () => 's2', fetchAll: fail });
+assert.equal(rc.changed, false, 'rechargement échoué : on garde la copie en mémoire');
+
+rc = await recheckLibrary({ current: { stamp: null, recipes: [] }, fetchStamp: async () => 's2', fetchAll: fetchAll2 });
+assert.equal(rc.changed, true, 'rien en mémoire : on charge');
+
+// 8. Au plus une vérification par minute
+assert.equal(shouldRecheckLibrary(null, 1000), true);
+assert.equal(shouldRecheckLibrary(0, 59999), false);
+assert.equal(shouldRecheckLibrary(0, 60000), true);
+assert.equal(shouldRecheckLibrary(100000, 100000 + 30000), false);
 
 console.log('test-library : OK');

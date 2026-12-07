@@ -91,6 +91,37 @@ async function refreshLibrary({ cached, fetchStamp, fetchAll }) {
   return cached ? { ...cached, status: "offline" } : { recipes: [], stamp: null, status: "unavailable" };
 }
 
+/**
+ * Correctif du 07/12/2026 : sépare la semaine en recettes affichables et recettes masquées
+ * (absentes de la bibliothèque en mémoire). Ne supprime rien : une copie périmée de la
+ * bibliothèque ne doit jamais faire perdre de recette à la semaine du foyer.
+ */
+function splitWeekSelections(selections, recipeExists) {
+  const visible = [], hidden = [];
+  for (const sel of selections) (recipeExists(sel.recipeId) ? visible : hidden).push(sel);
+  return { visible, hidden };
+}
+
+// Au plus une vérification de la bibliothèque par intervalle (1 minute par défaut).
+function shouldRecheckLibrary(lastCheckMs, nowMs, minGapMs = 60000) {
+  return lastCheckMs == null || nowMs - lastCheckMs >= minGapMs;
+}
+
+/**
+ * Compare la bibliothèque en mémoire avec la base (une petite requête sur la date) et ne la
+ * recharge que si elle a changé. Base injoignable ou rechargement raté : la copie en mémoire
+ * est gardée, rien ne change.
+ * @param {object} p
+ * @param {{stamp, recipes}|null} p.current  bibliothèque actuellement en mémoire
+ * @returns {Promise<{changed: boolean, status: string, recipes?, stamp?}>}
+ */
+async function recheckLibrary({ current, fetchStamp, fetchAll }) {
+  const cached = current && current.recipes && current.recipes.length ? current : null;
+  const res = await refreshLibrary({ cached, fetchStamp, fetchAll });
+  if (res.status === "fresh") return { changed: true, status: "fresh", recipes: res.recipes, stamp: res.stamp };
+  return { changed: false, status: res.status };
+}
+
 // Remplace une recette modifiée dans la liste (après une modification depuis l'app).
 function replaceLibraryRecipe(recipes, updated) {
   return recipes.map(r => (r.id === updated.id ? updated : r));
@@ -98,5 +129,5 @@ function replaceLibraryRecipe(recipes, updated) {
 
 export {
   LIBRARY_CACHE_KEY, mapLibraryRow, sortLibrary, readLibraryCache, writeLibraryCache,
-  refreshLibrary, replaceLibraryRecipe,
+  refreshLibrary, replaceLibraryRecipe, splitWeekSelections, shouldRecheckLibrary, recheckLibrary,
 };

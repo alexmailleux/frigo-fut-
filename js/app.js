@@ -1,4 +1,7 @@
-import { readLibraryCache, writeLibraryCache, refreshLibrary, replaceLibraryRecipe } from './library-logic.js';
+import {
+  readLibraryCache, writeLibraryCache, refreshLibrary, replaceLibraryRecipe,
+  splitWeekSelections, shouldRecheckLibrary, recheckLibrary,
+} from './library-logic.js';
 import {
   normalizeKey,
   scaledQty,
@@ -1019,25 +1022,11 @@ const app = Vue.createApp({
     // ---------------------------------------------------------------- boot
     async refreshWeekSelections() {
       const raw = await this.store.getWeekSelections();
-      const valid = [];
-      let orphanCount = 0;
-      // v0.6 : on ne retire une recette de la semaine que si la bibliothèque est sûre (à jour avec la
-      // base). Bibliothèque indisponible ou copie peut-être ancienne : on masque sans rien supprimer.
-      const libraryTrusted = this.libraryStatus === "fresh" || this.libraryStatus === "cache";
-      for (const sel of raw) {
-        if (this.recipeById(sel.recipeId)) {
-          valid.push(sel);
-        } else if (!libraryTrusted) {
-          continue;
-        } else {
-          orphanCount++;
-          try { await this.store.removeWeekSelection(sel.recipeId); } catch (e) { /* tant pis, on la masque quand même côté affichage */ }
-        }
-      }
-      this.weekSelections = valid;
-      if (orphanCount > 0) {
-        this.showToast(`${orphanCount} recette${orphanCount > 1 ? "s" : ""} qui n'exist${orphanCount > 1 ? "ent" : "e"} plus ${orphanCount > 1 ? "ont" : "a"} été retirée${orphanCount > 1 ? "s" : ""} de ta semaine`);
-      }
+      // Correctif du 07/12/2026 : une recette inconnue de la bibliothèque en mémoire est seulement
+      // masquée, jamais supprimée en base. La semaine est partagée par le foyer : une copie
+      // périmée de la bibliothèque, sur un seul appareil, ne doit rien y effacer. Elle réapparaît
+      // dès que la bibliothèque est rechargée (voir recheckLibrary).
+      this.weekSelections = splitWeekSelections(raw, id => !!this.recipeById(id)).visible;
     },
     async refreshOverrides() { this.overrides = await this.store.getOverrides(); },
     async refreshCustomIngredients() {
@@ -1064,7 +1053,42 @@ const app = Vue.createApp({
       this.libraryRecipes = res.recipes;
       this.libraryStamp = res.stamp;
       this.libraryStatus = res.status;
+      this._libraryCheckedAt = Date.now();
       if (res.status === "fresh") writeLibraryCache(storage, res.stamp, res.recipes);
+    },
+    // Correctif du 07/12/2026 : la bibliothèque n'était lue qu'à l'ouverture. Un onglet resté
+    // ouvert gardait donc une copie périmée. On compare la date en base au retour de l'onglet et
+    // avant chaque mise à jour en temps réel ; au plus une vérification par minute. Renvoie true
+    // si la bibliothèque a été rechargée.
+    async recheckLibrary() {
+      if (this.storeMode !== "supabase") return false;
+      if (this._libraryChecking || !shouldRecheckLibrary(this._libraryCheckedAt, Date.now())) return false;
+      this._libraryChecking = true;
+      this._libraryCheckedAt = Date.now();
+      try {
+        const res = await recheckLibrary({
+          current: { stamp: this.libraryStamp, recipes: this.libraryRecipes },
+          fetchStamp: () => this.store.getLibraryStamp(),
+          fetchAll: () => this.store.getLibraryRecipes(),
+        });
+        if (!res.changed) {
+          if (res.status === "cache") this.libraryStatus = "cache"; // base de nouveau joignable, copie à jour
+          return false;
+        }
+        this.libraryRecipes = res.recipes;
+        this.libraryStamp = res.stamp;
+        this.libraryStatus = "fresh";
+        writeLibraryCache(window.localStorage, res.stamp, res.recipes);
+        return true;
+      } catch (e) {
+        return false; // on garde la copie en mémoire, rien n'est supprimé
+      } finally {
+        this._libraryChecking = false;
+      }
+    },
+    async onTabVisible() {
+      if (document.visibilityState !== "visible" || !this.booted) return;
+      if (await this.recheckLibrary() && this.session) await this.refreshAll();
     },
     async retryLibrary() {
       this.libraryStatus = "loading";
@@ -1094,7 +1118,10 @@ const app = Vue.createApp({
     },
     subscribeRealtime() {
       if (this._unsubscribe) this._unsubscribe();
-      this._unsubscribe = this.store.subscribe(() => { this.refreshAll(); });
+      this._unsubscribe = this.store.subscribe(async () => {
+        await this.recheckLibrary();
+        this.refreshAll();
+      });
     },
 
     // ---------------------------------------------------------------- auth
@@ -1658,6 +1685,7 @@ const app = Vue.createApp({
       }
     }
     this.booted = true;
+    document.addEventListener("visibilitychange", () => { this.onTabVisible(); });
   }
 });
 

@@ -435,20 +435,16 @@ function makeSupaStore(client) {
       return data;
     },
     async createFamily(name) {
-      const inviteCode = Math.random().toString(36).slice(2, 8).toUpperCase();
-      const { data, error } = await client.from("families")
-        .insert({ name, invite_code: inviteCode, created_by: currentUserId })
-        .select().single();
+      // Le code d'invitation est généré côté serveur (10 caractères) et le profil est rattaché dans la même opération.
+      const { data, error } = await client.rpc("create_family", { p_name: name });
       if (error) throw error;
-      const { error: updErr } = await client.from("profiles")
-        .update({ family_id: data.id }).eq("id", currentUserId);
-      if (updErr) throw updErr;
       currentFamilyId = data.id;
       return data;
     },
     async joinFamily(code) {
       const { data, error } = await client.rpc("join_family", { code });
       if (error) throw error;
+      if (!data || !data.id) throw new Error("Code invalide");
       currentFamilyId = data.id;
       return data;
     },

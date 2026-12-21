@@ -1200,7 +1200,11 @@ const app = Vue.createApp({
         this.subscribeRealtime();
         this.joinCodeInput = "";
         this.showToast("Tu as rejoint la famille 🎉");
-      } catch (e) { this.familyError = "Code invalide, vérifie avec ta/ton partenaire."; }
+      } catch (e) {
+        this.familyError = /Trop d/.test(e && e.message)
+          ? "Trop d'essais, réessaie dans une heure."
+          : "Code invalide, vérifie avec ta/ton partenaire.";
+      }
     },
     copyInviteCode() {
       if (!this.family) return;

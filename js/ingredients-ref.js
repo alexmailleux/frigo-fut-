@@ -11,6 +11,7 @@
  */
 import Fuse from 'fuse.js';
 import { INGREDIENTS, TYPE_RAYON, TEMPLATE_TYPES, RECIPE_NAME_MAP, CONVERSIONS, FAMILIES, HIDDEN_INGREDIENTS } from './ingredients-data.js';
+import { PACKAGING } from './packaging-data.js';
 
 const HIDDEN = new Set(HIDDEN_INGREDIENTS); // reconnus, jamais proposés
 const visible = (names) => names.filter((n) => !HIDDEN.has(n));
@@ -210,6 +211,11 @@ export function unitOptionsFor(input, current = '') {
   const r = resolveIngredient(input);
   let u = r.ingredient && r.status !== 'ambiguous' ? allowedUnits(r.ingredient) : null;
   u = u && u.length ? [...u] : [...GENERIC_UNITS];
+  // v0.7 : l'unité de calcul et de conditionnement restent choisissables, ainsi que kg et l.
+  const packaging = r.ingredient && r.status !== 'ambiguous' ? PACKAGING[r.ingredient] : null;
+  const extra = [...(packaging ? [packaging.base] : []), ...(u.includes('g') || packaging?.base === 'g' ? ['kg'] : []),
+    ...(u.includes('ml') || packaging?.base === 'ml' ? ['l'] : [])];
+  for (const x of extra) if (!u.includes(x)) u.push(x);
   if (current && !u.includes(current)) u.push(current);
   return u;
 }

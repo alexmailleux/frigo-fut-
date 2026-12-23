@@ -409,7 +409,9 @@
               <div class="check-circle" @click="moveToFridge(item)" title="Marquer comme acheté → direction le Frigo">✓</div>
               <div class="item-body">
                 <div class="item-name">{{ item.name }}</div>
-                <div class="item-qty" v-if="!item.isAuGout && item.buyQty!==null">{{ formatQty(item.buyQty, item.unit) }} <span v-if="item.isOverridden" class="tag tag-teal">modifié</span></div>
+                <div class="item-qty" v-if="item.pack">{{ packText(item.pack) }} <span v-if="item.isOverridden" class="tag tag-teal">modifié</span></div>
+                <div class="item-source" v-if="item.pack">Besoin : {{ formatQty(item.buyQty, item.unit) }}</div>
+                <div class="item-qty" v-else-if="!item.isAuGout && item.buyQty!==null">{{ formatQty(item.buyQty, item.unit) }} <span v-if="item.isOverridden" class="tag tag-teal">modifié</span></div>
                 <div class="item-qty" v-else-if="item.isManual">{{ item.buyQty ? formatQty(item.buyQty,item.unit) : 'à préciser' }}</div>
                 <div class="item-source" v-if="item.sources && item.sources.length">
                   Pour : {{ uniqueSourceTitles(item.sources) }}

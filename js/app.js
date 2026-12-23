@@ -17,6 +17,7 @@ import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
+import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
 import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
@@ -114,7 +115,7 @@ const app = Vue.createApp({
 
       // shopping list state
       overrides: { removed: [], manual: [] },
-      fridgeItems: {},
+      fridgeRaw: {}, // lignes du Frigo telles qu'en base
       newItemName: "",
       newItemQty: "",
       newItemUnit: "pièce",
@@ -368,13 +369,13 @@ const app = Vue.createApp({
     modalIngredientsWithFridge() {
       return this.scaledIngredientsForModal.map(ing => {
         if (ing.isStaple) return { ...ing, hasFridge: false };
-        const key = normalizeKey(ing.name, ing.unit);
-        const exact = this.fridgeItems[key];
+        const exact = this.fridgeItems[stockKey(ing.name, ing.unit)];
+        const needed = toBase(ing.name, ing.unit, ing.qty).qty;
         if (exact) {
           return {
             ...ing, hasFridge: true, fridgeExact: true,
             fridgeQty: exact.qty, fridgeUnit: exact.unit,
-            covered: ing.qty != null && exact.qty >= ing.qty
+            covered: needed != null && exact.qty >= needed - 0.005
           };
         }
         const fuzzy = this.fridgeItemsList.find(f => namesOverlap(f.name, ing.name));
@@ -440,7 +441,8 @@ const app = Vue.createApp({
       const derived = this.shoppingListRaw.filter(i => !removed.has(i.key));
       void this.customIngredients; // le rapprochement des noms dépend du référentiel complété
       // v0.5.3 : une seule ligne par ingrédient + unité, les ajouts à la main s'additionnent.
-      return mergeShoppingLines(derived, this.overrides.manual);
+      return mergeShoppingLines(derived, this.overrides.manual)
+        .map(l => ({ ...l, pack: l.isAuGout ? null : packFor(l.name, l.unit, l.buyQty) }));
     },
     shoppingListGrouped() {
       void this.customIngredients; // se recalcule quand un ingrédient est ajouté
@@ -452,6 +454,11 @@ const app = Vue.createApp({
       }
       // Sert à l'écran et au texte partagé.
       return sortGroups(order.filter(c => groups[c] && groups[c].length).map(c => ({ name: c, items: groups[c] })), this.coursesSortDir);
+    },
+    // v0.7 : Frigo affiché et calculé, une ligne par ingrédient dans son unité de calcul.
+    fridgeItems() {
+      void this.customIngredients;
+      return mergeFridge(this.fridgeRaw);
     },
     staplesList() {
       return this.aggregatedIngredients.filter(i => i.isStaple);
@@ -829,9 +836,13 @@ const app = Vue.createApp({
       const checked = await this.checkEditForm(this.fridgeEditForm, item);
       if (!checked) return;
       try {
-        await this.store.updateFridgeItem(item.key, checked.name, checked.unit, qty);
+        const savedKey = normalizeKey(checked.name, checked.unit);
+        const rawKeys = this.fridgeItems[item.key]?.rawKeys || [item.key];
+        const target = rawKeys.includes(savedKey) ? savedKey : rawKeys[0];
+        await this.store.updateFridgeItem(target, checked.name, checked.unit, qty);
+        for (const k of rawKeys) if (k !== target && k !== savedKey) await this.store.removeFridgeItem(k);
         // L'ancienne clé disparaît, ou le stock tombe à zéro : l'article redevient éligible aux courses.
-        const newKey = normalizeKey(checked.name, checked.unit);
+        const newKey = stockKey(checked.name, checked.unit);
         if (newKey !== item.key) await this.store.removeRemovedOverride(item.key);
         await this.refreshFridge();
         if (!(this.fridgeItems[newKey]?.qty > 0)) await this.store.removeRemovedOverride(newKey);
@@ -1035,7 +1046,24 @@ const app = Vue.createApp({
       registerCustomIngredients(list);
       this.customIngredients = list;
     },
-    async refreshFridge() { this.fridgeItems = await this.store.getFridgeItems(); },
+    async refreshFridge() { this.fridgeRaw = await this.store.getFridgeItems(); },
+    // v0.7 : les écritures portent sur les lignes d'origine d'un article affiché.
+    async takeFromFridge(key, qty) {
+      const entry = this.fridgeItems[key];
+      if (!entry) return false;
+      for (const op of subtractionPlan(entry, this.fridgeRaw, qty)) {
+        if (op.remove) await this.store.removeFridgeItem(op.key);
+        else await this.store.subtractFromFridge(op.key, op.qty);
+      }
+      return true;
+    },
+    async removeFromFridge(key) {
+      for (const rawKey of this.fridgeItems[key]?.rawKeys || [key]) await this.store.removeFridgeItem(rawKey);
+    },
+    packText(pack) {
+      const plural = pack.count > 1 ? "s" : "";
+      return `${pack.count} ${pack.label}${plural} (${pack.count > 1 ? "de " : ""}${formatQty(pack.size, pack.unit)})`;
+    },
     async refreshCustomRecipes() { this.customRecipes = await this.store.getCustomRecipes(); },
     // v0.6 : copie locale affichée tout de suite, puis vérification de la date en base ;
     // rechargement complet seulement si la bibliothèque a changé.
@@ -1154,7 +1182,7 @@ const app = Vue.createApp({
       await this.store.signOut();
       this.session = null; this.profile = null; this.family = null; this.familyMembers = [];
       this.weekSelections = []; this.overrides = { removed: [], manual: [] }; this.customRecipes = [];
-      this.fridgeItems = {};
+      this.fridgeRaw = {};
       this.weekIdeas = [];
       this.cookedLog = [];
       this.householdSettings = { defaultServings: null };
@@ -1318,7 +1346,7 @@ const app = Vue.createApp({
       await this.refreshShopping();
     },
     recipeKeys(recipeId) {
-      return (this.recipeById(recipeId)?.ingredients || []).map(i => normalizeKey(i.name, i.unit));
+      return (this.recipeById(recipeId)?.ingredients || []).map(i => stockKey(i.name, i.unit));
     },
     // ↩ : l'article quitte le Frigo et repart dans la liste de courses avec sa quantité.
     // On l'ajoute d'abord aux courses : en cas d'échec, il reste au Frigo.
@@ -1332,7 +1360,7 @@ const app = Vue.createApp({
         try {
           await this.store.addManualItem(entry);
           try {
-            await this.store.removeFridgeItem(item.key);
+            await this.removeFromFridge(item.key);
           } catch (e) {
             await this.store.removeManualItem(entry.id).catch(() => {});
             throw e;
@@ -1384,7 +1412,7 @@ const app = Vue.createApp({
     // il redevient éligible si une recette en a besoin.
     async removeFridgeItemAction(key) {
       try {
-        await this.store.removeFridgeItem(key);
+        await this.removeFromFridge(key);
         await this.store.removeRemovedOverride(key);
         await this.refreshFridge();
         await this.refreshOverrides();
@@ -1399,13 +1427,16 @@ const app = Vue.createApp({
       const sel = this.weekSelections.find(s => s.recipeId === id);
       if (!recipe || !sel) return;
       try {
-        const touchedKeys = [];
+        const used = new Map(); // un même ingrédient peut figurer sur deux lignes
         for (const ing of recipe.ingredients) {
           if (isBasicLine(ing.label, ing.unit)) continue;
-          const key = normalizeKey(ing.name, ing.unit);
           const qty = scaledQty(ing, sel.servings, recipe.baseServings);
-          if (qty) { await this.store.subtractFromFridge(key, qty); touchedKeys.push(key); }
+          if (!qty) continue;
+          const key = stockKey(ing.name, ing.unit);
+          used.set(key, (used.get(key) || 0) + toBase(ing.name, ing.unit, qty).qty);
         }
+        const touchedKeys = [...used.keys()];
+        for (const [key, qty] of used) await this.takeFromFridge(key, qty);
         await this.refreshFridge();
         for (const key of touchedKeys) {
           if (!this.fridgeItems[key]) await this.store.removeRemovedOverride(key);
@@ -1463,7 +1494,8 @@ const app = Vue.createApp({
       for (const group of this.shoppingListGrouped) {
         lines.push(group.name.toUpperCase());
         for (const item of group.items) {
-          const qtyText = (!item.isAuGout && item.buyQty !== null) ? this.formatQty(item.buyQty, item.unit) + " " : "";
+          const qtyText = item.pack ? this.packText(item.pack) + " "
+            : (!item.isAuGout && item.buyQty !== null) ? this.formatQty(item.buyQty, item.unit) + " " : "";
           lines.push(`- ${qtyText}${item.name}`);
         }
         lines.push("");

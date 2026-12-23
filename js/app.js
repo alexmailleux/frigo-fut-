@@ -38,7 +38,8 @@ const ORIGIN_TAGS = [
   "Française", "Asiatique", "Italienne", "Moyen-Orient", "Thaï",
   "Américain", "Nord-Africaine", "Fusion", "Indienne", "Japonaise",
   "Grecque", "Sud-Américaine", "Libanais", "Orientale", "Indonésien",
-  "Chinoise", "Coréenne", "Africaine", "Mexicain", "Arménien", "Créole"
+  "Chinoise", "Coréenne", "Africaine", "Mexicain", "Arménien", "Créole",
+  "Belge", "Europe du Nord"
 ];
 
 const app = Vue.createApp({

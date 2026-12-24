@@ -345,6 +345,28 @@ create policy "hidden_suggestions_family" on hidden_suggestions for all
   with check (family_id = my_family_id());
 
 -- ============================================================================
+-- v0.9 (supabase/v09-push.sql) : téléphones abonnés aux notifications de courses.
+-- Chacun ne voit que ses propres abonnements ; l'envoi passe par la fonction
+-- serveur supabase/functions/notify-list.
+-- ============================================================================
+create table if not exists public.push_subscriptions (
+  endpoint   text primary key check (endpoint like 'https://%'),
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  p256dh     text not null,
+  auth_key   text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subscriptions enable row level security;
+revoke all on public.push_subscriptions from anon, authenticated;
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
+grant select, delete on public.push_subscriptions to service_role;
+drop policy if exists push_subscriptions_own on public.push_subscriptions;
+create policy push_subscriptions_own on public.push_subscriptions
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- ============================================================================
 -- Fonction pour rejoindre une famille via son code d'invitation
 -- (SECURITY DEFINER : nécessaire pour pouvoir chercher le code sans exposer
 -- la table families à une lecture publique)

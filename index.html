@@ -364,7 +364,7 @@
             <div style="font-size:22px;">{{ recipeById(sel.recipeId)?.emoji }}</div>
             <div class="item-body">
               <div class="item-name">{{ recipeById(sel.recipeId)?.title }}</div>
-              <div class="item-qty">{{ sel.servings }} portion{{ sel.servings>1?'s':'' }}</div>
+              <div class="item-qty">{{ sel.servings }} portion{{ sel.servings>1?'s':'' }}{{ swapSummary(sel) }}</div>
             </div>
             <button class="btn btn-secondary btn-sm" @click.stop="markRecipeCooked(sel.recipeId)" title="Déduire les ingrédients du Frigo et retirer de la semaine">🍳 Cuisiné</button>
             <button class="remove-x" @click.stop="quickRemoveFromWeek(sel.recipeId)">✕</button>
@@ -940,11 +940,16 @@
           </div>
 
           <h3>Ingrédients</h3>
+          <p class="swap-help">{{ openSelection ? 'Touche un ingrédient pour le remplacer cette fois-ci.' : 'Ajoute la recette à ta semaine pour remplacer un ingrédient.' }}</p>
           <ul>
-            <li v-for="(ing,i) in modalIngredientsWithFridge" :key="i" class="ingredient-list-row" :class="{'staple-row': ing.isStaple}">
-              <span class="qty">{{ formatQty(ing.qty, ing.unit) }}</span>
-              <span class="name">{{ ing.label }}</span>
-              <span v-if="ing.isStaple" class="tag tag-yellow">basique</span>
+            <li v-for="(ing,i) in modalIngredientsWithFridge" :key="i" class="ingredient-list-row"
+                :class="{'staple-row': ing.isStaple, 'swappable-row': openSelection, 'removed-row': ing.removed}"
+                :role="openSelection ? 'button' : null" :tabindex="openSelection ? 0 : null"
+                @click="openSwap(ing)" @keyup.enter="openSwap(ing)">
+              <span class="qty">{{ ing.removed ? '—' : formatQty(ing.qty, ing.unit) }}</span>
+              <span class="name">{{ ing.label }}<small v-if="ing.swapped && !ing.removed" class="swap-from">à la place de : {{ ing.from }}</small></span>
+              <span v-if="ing.removed" class="tag">sans</span>
+              <span v-else-if="ing.isStaple" class="tag tag-yellow">basique</span>
               <span v-else-if="ing.hasFridge && ing.fridgeExact && ing.covered" class="tag tag-teal" title="Déjà assez au Frigo">🧊 {{ formatQty(ing.fridgeQty, ing.fridgeUnit) }} au Frigo</span>
               <span v-else-if="ing.hasFridge && ing.fridgeExact" class="tag tag-teal" title="Un peu au Frigo, il en manquera">🧊 {{ formatQty(ing.fridgeQty, ing.fridgeUnit) }} au Frigo</span>
               <span v-else-if="ing.hasFridge" class="tag tag-teal" title="Présent au Frigo, unité différente">🧊 déjà au Frigo</span>
@@ -952,6 +957,7 @@
           </ul>
 
           <h3 class="mt-24">Préparation</h3>
+          <p v-if="openSwapCount" class="swap-help">Le texte de la préparation nomme toujours les ingrédients d'origine.</p>
           <div v-for="(step,i) in openRecipe_.steps" :key="i" class="step-row">
             <div class="step-num">{{ i+1 }}</div>
             <p>{{ step }}</p>
@@ -963,6 +969,48 @@
           <button v-else class="btn btn-primary btn-block" @click="addToWeekFromModal">Ajouter à ma semaine</button>
           <button class="btn btn-outline btn-block mt-8" @click="openEditRecipe(openRecipeId)">✏️ Modifier la recette</button>
           <button v-if="openRecipe_.isCustom" class="btn btn-ghost btn-block" @click="deleteOpenCustomRecipe">🗑️ Supprimer cette recette</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- Remplacer un ingrédient, pour cette fois -->
+    <!-- ============================================================ -->
+    <div v-if="swapForm" class="modal-overlay center-overlay" @click.self="cancelSwap">
+      <div class="modal-sheet modal-center">
+        <div class="confirm-box" style="text-align:left;">
+          <h3 class="text-center">⇄ Remplacer « {{ swapForm.from }} »</h3>
+          <p class="text-center text-light" style="font-size:12.5px;">Pour cette fois : la recette ne change pas.</p>
+          <div class="field mt-16">
+            <label class="field-label">Par</label>
+            <div style="position:relative;">
+              <input class="input" :value="swapForm.name" @input="swapForm.name=$event.target.value; swapForm.focused=true; onSwapNameInput()" @focus="swapForm.focused=true" @blur="swapForm.focused=false" @keyup.enter="confirmSwap" placeholder="Nom de l'ingrédient" autocomplete="off" />
+              <div v-if="swapForm.focused && refSuggestions(swapForm.name).length" class="dropdown-panel" style="z-index:40;">
+                <div v-for="s in refSuggestions(swapForm.name)" :key="s" class="dropdown-option" @mousedown.prevent="pickSwapName(s)">🔎 {{ s }}</div>
+              </div>
+            </div>
+            <div v-if="refIsNew(swapForm.name)" class="new-ing-hint">✨ nouvel ingrédient</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <div class="field" style="flex:1;" v-if="swapForm.unit !== 'au-gout'">
+              <label class="field-label">Quantité</label>
+              <input class="input" type="number" min="0" step="any" v-model="swapForm.qty" @input="swapForm.qtyTouched=true" @keyup.enter="confirmSwap" />
+            </div>
+            <div class="field" style="flex:1;">
+              <label class="field-label">Unité</label>
+              <select class="input" v-model="swapForm.unit">
+                <option v-for="u in swapForm.units" :key="u" :value="u">{{ u === 'au-gout' ? 'au goût' : u }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="confirm-actions">
+            <button class="btn btn-outline" @click="cancelSwap">Annuler</button>
+            <button class="btn btn-primary" @click="confirmSwap">Remplacer</button>
+          </div>
+          <div class="swap-extra">
+            <button v-if="!swapForm.removed" class="link-btn" @click="removeSwapLine">Sans cet ingrédient</button>
+            <button v-if="swapForm.swapped" class="link-btn" @click="restoreSwapLine">↩ Remettre « {{ swapForm.from }} »</button>
+          </div>
         </div>
       </div>
     </div>

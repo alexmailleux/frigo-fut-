@@ -510,6 +510,14 @@ label.field-label {
 .ingredient-list-row.staple-row .name { color: var(--text-light); }
 .ingredient-list-row.staple-row .qty { color: var(--yellow-dark); }
 
+/* Remplacer un ingrédient, pour cette fois */
+.ingredient-list-row.swappable-row { cursor: pointer; }
+.ingredient-list-row.removed-row .name { text-decoration: line-through; color: var(--text-light); }
+.ingredient-list-row.removed-row .qty { color: var(--text-light); }
+.ingredient-list-row .swap-from { display: block; font-size: 11px; color: var(--text-light); }
+.swap-help { font-size: 12px; color: var(--text-light); margin: 0 0 6px; }
+.swap-extra { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 12px; }
+
 .step-row {
   display: flex;
   gap: 12px;

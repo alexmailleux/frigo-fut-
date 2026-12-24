@@ -109,6 +109,15 @@ const LocalStore = {
     lsSet(LS_KEYS.weekSelections, list);
     return list;
   },
+  // Ingrédients remplacés pour cette fois (voir swap-logic.js).
+  async setWeekSwaps(recipeId, swaps) {
+    const list = lsGet(LS_KEYS.weekSelections, []);
+    const sel = list.find(s => s.recipeId === recipeId);
+    if (!sel) throw new Error("Cette recette n'est plus dans ta semaine.");
+    sel.swaps = swaps;
+    lsSet(LS_KEYS.weekSelections, list);
+    return list;
+  },
   async removeWeekSelection(recipeId) {
     let list = lsGet(LS_KEYS.weekSelections, []);
     list = list.filter(s => s.recipeId !== recipeId);
@@ -488,7 +497,7 @@ function makeSupaStore(client) {
       if (!currentFamilyId) return [];
       const { data, error } = await client.from("weekly_selections").select("*").eq("family_id", currentFamilyId);
       if (error) return [];
-      return data.map(d => ({ recipeId: d.recipe_id, servings: d.servings }));
+      return data.map(d => ({ recipeId: d.recipe_id, servings: d.servings, swaps: d.swaps || [] }));
     },
     async upsertWeekSelection(recipeId, servings) {
       if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
@@ -496,6 +505,14 @@ function makeSupaStore(client) {
         family_id: currentFamilyId, recipe_id: recipeId, servings, added_by: currentUserId
       }, { onConflict: "family_id,recipe_id" });
       if (error) throw error;
+      return this.getWeekSelections();
+    },
+    async setWeekSwaps(recipeId, swaps) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { data, error } = await client.from("weekly_selections").update({ swaps })
+        .eq("family_id", currentFamilyId).eq("recipe_id", recipeId).select("recipe_id");
+      if (error) throw error;
+      if (!data.length) throw new Error("Cette recette n'est plus dans ta semaine.");
       return this.getWeekSelections();
     },
     async removeWeekSelection(recipeId) {

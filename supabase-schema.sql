@@ -43,6 +43,7 @@ create table if not exists weekly_selections (
   family_id uuid references families(id) on delete cascade,
   recipe_id text not null,
   servings int not null default 2,
+  swaps jsonb not null default '[]',  -- ingrédients remplacés pour cette fois (supabase/v10-swaps.sql)
   added_by uuid references auth.users(id),
   created_at timestamptz default now(),
   unique(family_id, recipe_id)

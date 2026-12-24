@@ -19,6 +19,7 @@ import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnit
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface, rebuyDefaults, linesFor } from './courses-logic.js';
 import { searchGroups, missingBasics } from './search-logic.js';
+import { swapLines, applySwaps, setSwap, clearSwap, swapDefaults, countSwaps } from './swap-logic.js';
 import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
 import { seasonInfo, rankSuggestions, fillSlots } from './suggest-logic.js';
@@ -121,6 +122,7 @@ const app = Vue.createApp({
       weekSelections: [], // [{recipeId, servings}]
       openRecipeId: null,
       modalServings: 2,
+      swapForm: null,   // fenêtre « Remplacer un ingrédient » de la fiche
       editingRecipeId: null,
 
       // shopping list state
@@ -371,15 +373,29 @@ const app = Vue.createApp({
     openRecipe_() {
       return this.openRecipeId ? this.recipeById(this.openRecipeId) : null;
     },
+    openSelection() {
+      return this.weekSelections.find(s => s.recipeId === this.openRecipeId) || null;
+    },
+    openSwapCount() { return countSwaps(this.openRecipe_, this.openSelection?.swaps); },
+    // Toutes les lignes de la fiche, avec le remplacement de cette semaine s'il y en a un.
     scaledIngredientsForModal() {
       if (!this.openRecipe_) return [];
-      return this.openRecipe_.ingredients.map(ing => ({
-        name: ing.name,
-        label: ing.label,
-        unit: ing.unit,
-        isStaple: isBasicLine(ing.label, ing.unit),
-        qty: scaledQty(ing, this.modalServings, this.openRecipe_.baseServings)
-      }));
+      void this.customIngredients; // le nom d'un remplaçant dépend du référentiel complété
+      const base = this.openRecipe_.baseServings;
+      return swapLines(this.openRecipe_, this.openSelection?.swaps).map(({ i, original, ing, swap }) => {
+        const shown = ing || original;
+        return {
+          i,
+          name: shown.name,
+          label: shown.label,
+          unit: shown.unit,
+          isStaple: isBasicLine(shown.label, shown.unit),
+          qty: scaledQty(shown, this.modalServings, base),
+          removed: !ing,
+          swapped: !!swap,
+          from: original.label
+        };
+      });
     },
     // Même liste, annotée avec ce qui est déjà disponible au Frigo :
     // correspondance exacte (même nom+unité, quantité comparable) en
@@ -387,7 +403,7 @@ const app = Vue.createApp({
     // différente ou libellé légèrement différent).
     modalIngredientsWithFridge() {
       return this.scaledIngredientsForModal.map(ing => {
-        if (ing.isStaple) return { ...ing, hasFridge: false };
+        if (ing.isStaple || ing.removed) return { ...ing, hasFridge: false };
         const exact = this.fridgeItems[stockKey(ing.name, ing.unit)];
         const needed = toBase(ing.name, ing.unit, ing.qty).qty;
         if (exact) {
@@ -408,7 +424,7 @@ const app = Vue.createApp({
     aggregatedIngredients() {
       void this.customIngredients; // les noms et les basiques dépendent du référentiel complété
       const selections = this.weekSelections
-        .map(sel => ({ recipe: this.recipeById(sel.recipeId), servings: sel.servings }))
+        .map(sel => ({ recipe: applySwaps(this.recipeById(sel.recipeId), sel.swaps), servings: sel.servings }))
         .filter(sel => sel.recipe);
       const needs = aggregateRecipeLines(selections);
       // une idée s'ajoute à la ligne « à acheter », jamais à une ligne basique
@@ -572,7 +588,7 @@ const app = Vue.createApp({
       // d'autres idées : la liste ne saute pas sous le doigt.
       const week = this.weekSelections
         .filter(s => !this.addedSuggestions.includes(s.recipeId))
-        .map(s => ({ recipe: this.recipeById(s.recipeId), servings: s.servings }))
+        .map(s => ({ recipe: applySwaps(this.recipeById(s.recipeId), s.swaps), servings: s.servings }))
         .filter(s => s.recipe);
       return rankSuggestions({
         recipes: this.allRecipes,
@@ -1423,7 +1439,7 @@ const app = Vue.createApp({
       this.modalServings = initialServings({ existing, recipe: this.recipeById(id), householdDefault: this.householdSettings.defaultServings });
       this.openRecipeId = id;
     },
-    closeModal() { this.openRecipeId = null; },
+    closeModal() { this.openRecipeId = null; this.swapForm = null; },
     async changeServings(delta) {
       const next = nextServings(this.modalServings, delta);
       if (next === this.modalServings) return;
@@ -1459,6 +1475,93 @@ const app = Vue.createApp({
         this.showToast("Ajoutée à ta semaine 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
+    // ------------------------------------------------ remplacer un ingrédient, pour cette fois
+    openSwap(line) {
+      if (!this.openSelection) return;
+      const original = this.openRecipe_.ingredients[line.i];
+      const source = {
+        label: original.label,
+        unit: original.unit,
+        qty: scaledQty(original, this.modalServings, this.openRecipe_.baseServings)
+      };
+      // Déjà remplacée : on repart du choix en cours, aux portions affichées.
+      const current = line.swapped && !line.removed ? line : null;
+      const d = swapDefaults(current || source, current ? current.label : "");
+      this.swapForm = {
+        recipeId: this.openRecipeId, i: line.i, from: original.label, source,
+        name: current ? current.label : "", qty: d.qty, unit: d.unit, units: d.units,
+        qtyTouched: !!current, swapped: line.swapped, removed: line.removed, focused: false
+      };
+    },
+    cancelSwap() { this.swapForm = null; },
+    onSwapNameInput() {
+      const f = this.swapForm;
+      const d = swapDefaults(f.source, f.name);
+      f.units = d.units;
+      if (!f.qtyTouched) { f.qty = d.qty; f.unit = d.unit; }
+      else if (!d.units.includes(f.unit)) f.unit = d.unit;
+    },
+    pickSwapName(name) {
+      this.swapForm.name = name;
+      this.swapForm.qtyTouched = false;
+      this.onSwapNameInput();
+      this.swapForm.focused = false;
+    },
+    async confirmSwap() {
+      const form = this.swapForm;
+      if (!form) return;
+      if (!form.name.trim()) { this.showToast("Choisis le remplaçant"); return; }
+      const atTaste = form.unit === "au-gout";
+      const parsed = parseOptionalQty(form.qty);
+      if (!atTaste && (!parsed.ok || parsed.qty === null)) { this.showToast("Indique une quantité supérieure à 0"); return; }
+      const name = await this.ensureKnownIngredient(form.name);
+      if (!name || this.swapForm !== form) return;
+      if (!atTaste) {
+        const choice = chooseUnit(name, form.unit);
+        if (!choice.ok) {
+          this.showToast(`« ${form.unit} » n'est pas une unité pour ${name} : vérifie, puis valide`);
+          form.name = name;
+          form.units = unitOptionsFor(name);
+          form.unit = choice.unit;
+          return;
+        }
+      }
+      await this.saveSwap(form, {
+        i: form.i, from: form.from, name, unit: form.unit,
+        qty: atTaste ? null : parsed.qty, servings: this.modalServings
+      }, `${form.from} → ${name}`);
+    },
+    async removeSwapLine() {
+      const form = this.swapForm;
+      if (form) await this.saveSwap(form, { i: form.i, from: form.from, name: null }, `Sans ${form.from}`);
+    },
+    async restoreSwapLine() {
+      const form = this.swapForm;
+      if (form) await this.saveSwap(form, null, `${form.from} remis`);
+    },
+    // `swap` null : la ligne d'origine revient. La liste de courses suit.
+    async saveSwap(form, swap, message) {
+      await this.runOnce("swap:" + form.recipeId, async () => {
+        const sel = this.weekSelections.find(s => s.recipeId === form.recipeId);
+        if (!sel) { this.showToast("Cette recette n'est plus dans ta semaine"); this.swapForm = null; return; }
+        try {
+          const before = this.aggregatedIngredients;
+          const listBefore = this.shoppingList;
+          const swaps = swap ? setSwap(sel.swaps, swap) : clearSwap(sel.swaps, form.i, form.from);
+          await this.store.setWeekSwaps(form.recipeId, swaps);
+          await this.refreshWeekSelections();
+          await this.resurfaceNeeds(before, this.recipeKeys(form.recipeId));
+          this.notifyAdded(listBefore);
+          this.swapForm = null;
+          this.showToast(message);
+        } catch (e) { this.showToast(this.friendlyError(e)); }
+      });
+    },
+    swapSummary(sel) {
+      const n = countSwaps(this.recipeById(sel.recipeId), sel.swaps);
+      return n ? ` · ${n} ingrédient${n > 1 ? "s" : ""} changé${n > 1 ? "s" : ""}` : "";
+    },
+
     // ------------------------------------------------ suggestions de la semaine (v0.8)
     nextSuggestions() {
       const shown = [...this.seenSuggestions, ...this.weekSuggestions.map(s => s.id)];
@@ -1566,7 +1669,9 @@ const app = Vue.createApp({
       await this.refreshShopping();
     },
     recipeKeys(recipeId) {
-      return (this.recipeById(recipeId)?.ingredients || []).map(i => stockKey(i.name, i.unit));
+      const sel = this.weekSelections.find(s => s.recipeId === recipeId);
+      const recipe = applySwaps(this.recipeById(recipeId), sel?.swaps);
+      return (recipe?.ingredients || []).map(i => stockKey(i.name, i.unit));
     },
     // ↩ : l'article quitte le Frigo et repart dans la liste de courses avec sa quantité.
     // On l'ajoute d'abord aux courses : en cas d'échec, il reste au Frigo.
@@ -1676,8 +1781,8 @@ const app = Vue.createApp({
     // choisies, puis retire la recette de la semaine. Tout ingrédient dont
     // le stock retombe à zéro redevient éligible à la liste de courses.
     async markRecipeCooked(id) {
-      const recipe = this.recipeById(id);
       const sel = this.weekSelections.find(s => s.recipeId === id);
+      const recipe = applySwaps(this.recipeById(id), sel?.swaps);
       if (!recipe || !sel) return;
       try {
         const used = new Map(); // un même ingrédient peut figurer sur deux lignes

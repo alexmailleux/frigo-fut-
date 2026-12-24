@@ -684,6 +684,21 @@
             <p class="text-light" style="font-size:12px;margin:0;">Nombre proposé quand tu ouvres une recette qui n'est pas encore dans ta semaine. Tu peux toujours le changer avec − / +.<span v-if="storeMode==='supabase'"> Partagé avec ton foyer.</span></p>
           </div>
 
+          <!-- Notifications (v0.9) -->
+          <div class="card mt-16" v-if="storeMode==='supabase' && family">
+            <h2>🔔 Notifications</h2>
+            <p class="text-light" style="font-size:12px;margin:4px 0 10px;">Prévenir ce téléphone quand quelqu'un d'autre du foyer ajoute aux courses.</p>
+            <template v-if="pushStatus==='on'">
+              <p style="margin:0 0 10px;">✓ Activées sur ce téléphone</p>
+              <button class="btn btn-secondary btn-block" :disabled="pushBusy" @click="testPush">Recevoir un essai</button>
+              <button class="btn btn-outline btn-block mt-8" :disabled="pushBusy" @click="deactivatePush">Désactiver sur ce téléphone</button>
+            </template>
+            <button v-else-if="pushStatus==='off'" class="btn btn-primary btn-block" :disabled="pushBusy" @click="activatePush">Activer sur ce téléphone</button>
+            <p v-else-if="pushStatus==='denied'" style="margin:0;font-size:13px;">Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis rouvre l'app.</p>
+            <p v-else style="margin:0;font-size:13px;">Ce navigateur ne permet pas les notifications. Sur iPhone, ajoute d'abord l'app à l'écran d'accueil.</p>
+            <p v-if="isBrave && (pushStatus==='off' || pushStatus==='denied')" class="text-light" style="font-size:12px;margin:10px 0 0;">Brave peut bloquer les notifications. Si l’activation échoue, ouvre Frigo Futé avec Chrome.</p>
+          </div>
+
           <!-- Recettes écartées des suggestions (v0.8) -->
           <div class="card mt-16">
             <h2>👎 Recettes écartées des suggestions</h2>

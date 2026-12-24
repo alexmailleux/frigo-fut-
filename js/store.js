@@ -339,7 +339,12 @@ const LocalStore = {
     return list;
   },
 
-  subscribe() { /* pas de sync temps réel en local */ return () => {}; }
+  subscribe() { /* pas de sync temps réel en local */ return () => {}; },
+
+  // v0.9 : les notifications demandent Supabase.
+  async savePushSubscription() {},
+  async deletePushSubscription() {},
+  async callNotify() { return { sent: 0 }; }
 };
 
 /* ---------------------------------------------------------------------- */
@@ -844,6 +849,37 @@ function makeSupaStore(client) {
         await client.from("favorites").insert({ family_id: currentFamilyId, recipe_id: recipeId });
       }
       return this.getFavorites();
+    },
+
+    // ---- notifications (v0.9) ----
+    async savePushSubscription(row) {
+      const { error } = await client.from("push_subscriptions")
+        .upsert({ ...row, user_id: currentUserId }, { onConflict: "endpoint" });
+      if (error) throw error;
+    },
+    async deletePushSubscription(endpoint) {
+      const { error } = await client.from("push_subscriptions").delete().eq("endpoint", endpoint);
+      if (error) throw error;
+    },
+    // fetch direct plutôt que client.functions.invoke : `keepalive` laisse l'envoi se terminer
+    // même si l'app passe en arrière-plan.
+    async callNotify(body) {
+      const { data } = await client.auth.getSession();
+      if (!data.session) throw new Error("non_connecte");
+      const cfg = window.APP_CONFIG;
+      const res = await fetch(`${cfg.supabaseUrl}/functions/v1/notify-list`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          Authorization: `Bearer ${data.session.access_token}`,
+          apikey: cfg.supabaseAnonKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || `erreur ${res.status}`);
+      return result;
     },
 
     // Recettes « Ne plus proposer » (v0.8), table hidden_suggestions. Table absente ou erreur de

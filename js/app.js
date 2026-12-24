@@ -21,6 +21,8 @@ import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
 import { seasonInfo, rankSuggestions, fillSlots } from './suggest-logic.js';
 import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
+import { addedNames, stillInList, createNotifier } from './push-logic.js';
+import { pushSupported, pushState, enablePush, disablePush, resyncPush, currentSubscription } from './push-client.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -168,6 +170,11 @@ const app = Vue.createApp({
       statsShowAllRecipes: false,
       pendingUncook: null,    // { kind, refId, entry, title }
       periodOptions: PERIODS,
+
+      // notifications (v0.9)
+      pushStatus: "unsupported", // 'unsupported' | 'denied' | 'off' | 'on'
+      pushBusy: false,
+      isBrave: !!navigator.brave, // Brave demande un réglage de plus pour recevoir les notifications
 
       toastMessage: "",
       _toastTimer: null,
@@ -1157,6 +1164,83 @@ const app = Vue.createApp({
         this._libraryChecking = false;
       }
     },
+    // ---------------------------------------------------------------- notifications (v0.9)
+    async startPush() {
+      if (this.storeMode !== "supabase") return;
+      if (!this._notifier) {
+        this._notifier = createNotifier({
+          storage: localStorage,
+          filter: names => stillInList(names, this.shoppingList),
+          send: names => this.store.callNotify({ names }),
+        });
+      }
+      try { await resyncPush(this.store); }
+      catch (e) { console.info("Abonnement non réenregistré", e); }
+      this.pushStatus = await pushState().catch(() => "unsupported");
+      await this._notifier.flush(); // ajouts qui n'avaient pas pu partir
+    },
+    // Appelé après une action qui peut ajouter aux courses ; `before` = la liste d'avant.
+    notifyAdded(before) {
+      if (!this._notifier || this.familyMembers.length < 2) return;
+      this._notifier.add(addedNames(before, this.shoppingList));
+    },
+    async activatePush() {
+      this.pushBusy = true;
+      try {
+        if (await enablePush(this.store)) this.showToast("Notifications activées 🔔");
+      } catch (e) {
+        console.info("Activation impossible", e);
+        this.showToast(this.isBrave
+          ? "Brave bloque les notifications : voir la consigne sous le bouton"
+          : "Impossible d'activer les notifications sur ce téléphone");
+      }
+      this.pushStatus = await pushState();
+      this.pushBusy = false;
+    },
+    async deactivatePush() {
+      this.pushBusy = true;
+      try {
+        await disablePush(this.store);
+        this.showToast("Notifications désactivées sur ce téléphone");
+      } catch (e) { this.showToast(this.friendlyError(e)); }
+      this.pushStatus = await pushState();
+      this.pushBusy = false;
+    },
+    async testPush() {
+      this.pushBusy = true;
+      try {
+        const sub = await currentSubscription();
+        const result = await this.store.callNotify({ test: true, endpoint: sub?.endpoint });
+        this.showToast(result.sent ? "Essai envoyé 🔔" : "Essai non envoyé : désactive puis réactive les notifications");
+      } catch (e) {
+        const known = {
+          cle_absente: "La clé d'envoi manque dans Supabase (VAPID_PRIVATE_KEY)",
+          cle_incoherente: "La clé d'envoi dans Supabase ne correspond pas à la clé publique",
+        };
+        this.showToast(known[e.message] || "Essai non envoyé, réessaie dans un instant");
+      }
+      this.pushBusy = false;
+    },
+    // Toucher une notification ouvre l'onglet Courses, avec une liste à jour.
+    listenNotificationClicks() {
+      const params = new URLSearchParams(location.search);
+      if (params.get("tab") === "courses") {
+        this.activeTab = "courses";
+        history.replaceState(null, "", location.pathname);
+      }
+      // Quitter l'app envoie tout de suite les ajouts en attente (même si ce navigateur ne reçoit rien).
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") this._notifier?.flush();
+      });
+      if (!pushSupported()) return;
+      navigator.serviceWorker.addEventListener("message", async (event) => {
+        if (event.data?.type !== "open-courses") return;
+        this.activeTab = "courses";
+        if (this.session) await this.refreshAll();
+      });
+      navigator.serviceWorker.startMessages();
+    },
+
     async onTabVisible() {
       if (document.visibilityState !== "visible" || !this.booted) return;
       if (await this.recheckLibrary() && this.session) await this.refreshAll();
@@ -1219,8 +1303,14 @@ const app = Vue.createApp({
       await this.refreshFamily();
       await this.refreshAll();
       this.subscribeRealtime();
+      await this.startPush();
     },
     async handleSignOut() {
+      // v0.9 : ce téléphone ne doit plus recevoir les notifications du compte qui le quitte.
+      await this._notifier?.flush();
+      this._notifier?.clear();
+      await disablePush(this.store).catch(e => console.info("Désabonnement impossible", e));
+      this.pushStatus = await pushState();
       if (this._unsubscribe) this._unsubscribe();
       await this.store.signOut();
       this.session = null; this.profile = null; this.family = null; this.familyMembers = [];
@@ -1313,9 +1403,13 @@ const app = Vue.createApp({
       if (this.isSelected(recipeId)) {
         try {
           const before = this.aggregatedIngredients;
+          const listBefore = this.shoppingList;
           await this.store.upsertWeekSelection(recipeId, next);
           await this.refreshWeekSelections();
-          if (delta > 0) await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
+          if (delta > 0) {
+            await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
+            this.notifyAdded(listBefore);
+          }
         } catch (e) { this.showToast(this.friendlyError(e)); }
       }
     },
@@ -1325,9 +1419,11 @@ const app = Vue.createApp({
         const servings = this.modalServings;
         const previous = this.weekSelections.find(s => s.recipeId === recipeId);
         const before = this.aggregatedIngredients;
+        const listBefore = this.shoppingList;
         await this.store.upsertWeekSelection(recipeId, servings);
         await this.refreshWeekSelections();
         if (!previous || servings > previous.servings) await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
+        this.notifyAdded(listBefore);
         this.showToast("Ajoutée à ta semaine 👍");
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
@@ -1349,11 +1445,13 @@ const app = Vue.createApp({
       try {
         const servings = initialServings({ recipe, householdDefault: this.householdSettings.defaultServings });
         const before = this.aggregatedIngredients;
+        const listBefore = this.shoppingList;
         this.pinSuggestions();
         this.addedSuggestions = [...this.addedSuggestions, id];
         await this.store.upsertWeekSelection(id, servings);
         await this.refreshWeekSelections();
         await this.resurfaceNeeds(before, this.recipeKeys(id));
+        this.notifyAdded(listBefore);
         this.showToast("Ajoutée à ta semaine 👍");
       } catch (e) {
         this.addedSuggestions = this.addedSuggestions.filter(x => x !== id);
@@ -1447,6 +1545,7 @@ const app = Vue.createApp({
         const current = this.fridgeItems[item.key];
         if (!current) return;
         const entry = returnEntry(current, name, "manual-" + uid());
+        const listBefore = this.shoppingList;
         try {
           await this.store.addManualItem(entry);
           try {
@@ -1467,6 +1566,7 @@ const app = Vue.createApp({
         } catch (e) { this.showToast(this.friendlyError(e)); }
         await this.refreshFridge();
         await this.refreshShopping();
+        this.notifyAdded(listBefore);
       });
     },
     // Cocher un article pendant les courses : il quitte la liste et rejoint
@@ -1573,8 +1673,10 @@ const app = Vue.createApp({
       }
       try {
         const item = { id: "manual-" + uid(), name, qty: parsed.qty, unit: choice.unit };
+        const listBefore = this.shoppingList;
         await this.store.addManualItem(item);
         await this.refreshOverrides();
+        this.notifyAdded(listBefore);
         this.newItemName = ""; this.newItemQty = ""; this.newItemUnit = "pièce";
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
@@ -1813,6 +1915,8 @@ const app = Vue.createApp({
     }
     this.booted = true;
     document.addEventListener("visibilitychange", () => { this.onTabVisible(); });
+    this.listenNotificationClicks();
+    if (this.session) await this.startPush();
   }
 });
 

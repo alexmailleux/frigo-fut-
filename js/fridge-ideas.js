@@ -216,10 +216,12 @@ export const ideasMethods = {
     if (!items.length) { this.showToast("Sélectionne au moins un ingrédient"); return; }
     try {
       const before = this.aggregatedIngredients;
+      const listBefore = this.shoppingList;
       await this.store.addWeekIdea(tpl.id, items);
       await this.refreshWeekIdeas();
       // Même règle que pour une recette : ce que le Frigo ne couvre pas réapparaît.
       await this.resurfaceNeeds(before, items.map(i => i.key));
+      this.notifyAdded(listBefore);
       this.closeTemplateDetail();
       this.showToast(`${tpl.title} ajoutée à ta semaine 👍`);
     } catch (e) { this.showToast(this.friendlyError(e)); }

@@ -1,5 +1,7 @@
 /* GÉNÉRÉ — référentiel v0.5.2, puis décisions v0.5.3 d'Alex (scripts/apply-verif-v053.mjs, 29/11/2026).
- * Ne pas éditer à la main : corriger dans une feuille de validation puis régénérer. */
+ * Ne pas éditer à la main : corriger dans une feuille de validation puis régénérer.
+ * Retouches à la main validées par Alex le 24/12/2026 : Origan en épice, Guanciale, Pecorino romano,
+ * Tortelloni ricotta-épinards de nouveau proposé. Le script de la v0.5.3 ne les contient pas. */
 
 export const TYPE_RAYON = {
   "aromate": "Fruits & légumes",
@@ -46,7 +48,7 @@ export const INGREDIENTS = [
   ["Oignon nouveau", "aromate", 0, ["bouquet", "pièce"], ["oignons nouveaux", "oignons verts tendres coupés très finement"]],
   ["Oignon rouge", "aromate", 0, ["pièce", "g"], []],
   ["Oignon vert", "aromate", 0, ["bouquet", "g"], ["cébette"]],
-  ["Origan", "aromate", 0, ["bouquet", "g", "cc"], ["Origan séché"]],
+  ["Origan", "epice", 0, ["cc", "g", "bouquet"], ["Origan séché"]],
   ["Persil", "aromate", 0, ["bouquet", "g", "cc"], ["Persil haché à la main", "persil plat", "persil pour décorer", "Persil séché"]],
   ["Piment", "aromate", 0, ["pièce", "g"], ["petit piment"]],
   ["Romarin", "aromate", 0, ["branche", "bouquet", "cc"], ["Romarin séché"]],
@@ -84,6 +86,7 @@ export const INGREDIENTS = [
   ["Boudin", "charcuterie", 0, ["g", "pièce", "tranche"], []],
   ["Chipolata", "charcuterie", 0, ["g", "pièce", "tranche"], ["chipolatas"]],
   ["Chorizo", "charcuterie", 0, ["g", "pièce", "tranche"], []],
+  ["Guanciale", "charcuterie", 0, ["g"], []],
   ["Jambon", "charcuterie", 0, ["tranche", "g", "pièce"], ["Dés de jambon", "Tranches de jambon blanc", "jambon", "Jambon blanc"]],
   ["Lard fumé", "charcuterie", 0, ["g", "pièce", "tranche"], ["Lard fumé entier", "Tranche de lard", "lard fumé"]],
   ["Lardons", "charcuterie", 0, ["g"], ["Lardons fumés"]],
@@ -181,6 +184,7 @@ export const INGREDIENTS = [
   ["Mascarpone", "fromage", 0, ["g", "tranche"], []],
   ["Mozzarella", "fromage", 0, ["g", "tranche"], ["Mozzarella râpée", "boule de mozzarella", "mozzarella fraîche"]],
   ["Parmesan", "fromage", 0, ["g", "tranche"], ["Parmesan en copeaux", "Parmesan râpé", "Parmigiano Reggiano AOP"]],
+  ["Pecorino romano", "fromage", 0, ["g"], ["Pecorino"]],
   ["Raclette", "fromage", 0, ["g", "tranche"], ["fromage à raclette"]],
   ["Reblochon", "fromage", 0, ["g", "tranche"], []],
   ["Ricotta", "fromage", 0, ["g", "tranche"], []],
@@ -1991,7 +1995,7 @@ export const RECIPE_NAME_MAP = {
 export const CONVERSIONS = { kg: ['g', 1000], l: ['ml', 1000], cl: ['ml', 10], dl: ['ml', 100] };
 
 /** Reconnus pour les recettes existantes, jamais suggérés dans un champ ingrédient. */
-export const HIDDEN_INGREDIENTS = ["Béchamel","Nem","Tortelloni ricotta-épinards","Beurre blanc"];
+export const HIDDEN_INGREDIENTS = ["Béchamel","Nem","Beurre blanc"];
 
 /** Famille -> variétés. Taper le nom de la famille les propose ; le filtre de recettes les inclut. */
 export const FAMILIES = {

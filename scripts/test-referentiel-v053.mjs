@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { RECIPES } from '../js/recipes-data.js';
 import { INGREDIENTS } from '../js/ingredients-data.js';
-import { resolveIngredient, canonicalName, suggestIngredients, getIngredient, isStaple, recipeHasIngredient, recipeIngredientCanons, rayonOf } from '../js/ingredients-ref.js';
+import { resolveIngredient, canonicalName, suggestIngredients, getIngredient, isStaple, recipeHasIngredient, recipeIngredientCanons, rayonOf, allowedUnits, unitOptionsFor } from '../js/ingredients-ref.js';
+import { isBasicLine } from '../js/recipe-lines.js';
 
 const failures = [];
 const t = (label, fn) => { try { fn(); } catch (e) { failures.push(label + ' : ' + e.message.split('\n').slice(0, 4).join(' ')); } };
@@ -48,9 +49,16 @@ t('pâte de curry reste précise', () => assert.equal(suggestIngredients('pâte 
 // Milieu de mot conservé (décision d'Alex), gigot conservé
 t('« agn »', () => { const s = suggestIngredients('agn', 8); for (const n of ['Agneau', "Gigot d'agneau", 'Champignon', 'Oignon']) assert.ok(s.includes(n), n + ' absent de ' + s); });
 // Entrées masquées : reconnues, jamais suggérées
-for (const [q, n] of [['béchamel', 'Béchamel'], ['nem', 'Nem'], ['tortelloni ricotta-épinards', 'Tortelloni ricotta-épinards'], ['beurre blanc', 'Beurre blanc']]) {
+for (const [q, n] of [['béchamel', 'Béchamel'], ['nem', 'Nem'], ['beurre blanc', 'Beurre blanc']]) {
   t(`masqué : ${n}`, () => { assert.equal(canonicalName(q), n); for (const x of [q, q.slice(0, 3), n]) assert.ok(!suggestIngredients(x, 20).includes(n), 'suggéré pour ' + x); });
 }
+// Retouches du 24/12/2026
+t('Origan : épice, au rayon Épicerie, en cc', () => { assert.equal(rayonOf('Origan'), 'Épicerie & féculents'); assert.equal(allowedUnits('Origan')[0], 'cc'); });
+t('Origan : basique en cc, à acheter s\'il est frais', () => { assert.ok(isBasicLine('Origan', 'cc')); assert.ok(!isBasicLine('Origan frais', 'g')); });
+for (const [q, n, r] of [['guanciale', 'Guanciale', 'Viandes & poissons'], ['Guaciale', 'Guanciale', 'Viandes & poissons'], ['pecorino', 'Pecorino romano', 'Produits laitiers & œufs']]) {
+  t(`connu : ${q}`, () => { assert.equal(canonicalName(q), n); assert.equal(rayonOf(q), r); assert.ok(unitOptionsFor(q).includes('kg')); });
+}
+t('tortelloni proposés à la saisie', () => assert.equal(suggestIngredients('tortel', 6)[0], 'Tortelloni ricotta-épinards'));
 for (const n of ['Falafel', 'Houmous']) t(`gardé : ${n}`, () => assert.ok(suggestIngredients(n, 6).includes(n)));
 
 // Filtre des recettes : une famille trouve ses variétés, une variété reste précise

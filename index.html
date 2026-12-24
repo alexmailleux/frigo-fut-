@@ -418,15 +418,22 @@
         </div>
 
         <div v-if="shoppingList.length" class="list-sort-row">
+          <div class="list-search">
+            <input class="input" type="text" enterkeyhint="search" :value="coursesQuery" @input="coursesQuery=$event.target.value" placeholder="🔍 Chercher un ingrédient" aria-label="Chercher un ingrédient dans les courses" autocomplete="off" />
+            <button v-if="coursesQuery" class="list-search-clear" @click="coursesQuery=''" title="Effacer la recherche" aria-label="Effacer la recherche">✕</button>
+          </div>
           <button class="filter-toggle-btn courses-sort-btn" @click="toggleCoursesSort" title="Inverser l'ordre des articles dans chaque rayon">⇅ {{ coursesSortDir==='asc' ? 'A → Z' : 'Z → A' }}</button>
         </div>
 
-        <div v-for="group in shoppingListGrouped" :key="group.name">
+        <p v-for="name in coursesBasics" :key="name" class="search-note">{{ name }} : <button class="link-btn" @click="activeTab='indispensables'">voir les Indispensables</button></p>
+        <p v-if="coursesQuery.trim() && !coursesShown.length && !coursesBasics.length" class="search-note">Aucun résultat pour « {{ coursesQuery }} ».</p>
+
+        <div v-for="group in coursesShown" :key="group.name">
           <div class="list-group-title clickable" @click="toggleCategory(group.name)">
             <span>{{ group.name }} ({{ group.items.length }})</span>
-            <span class="chevron">{{ collapsedCategories.includes(group.name) ? '▸' : '▾' }}</span>
+            <span class="chevron">{{ !coursesQuery.trim() && collapsedCategories.includes(group.name) ? '▸' : '▾' }}</span>
           </div>
-          <ul v-show="!collapsedCategories.includes(group.name)">
+          <ul v-show="coursesQuery.trim() || !collapsedCategories.includes(group.name)">
             <li v-for="item in group.items" :key="item.key" class="list-item" :class="{'manual-item': item.isManual}">
               <div class="check-circle" @click="moveToFridge(item)" title="Marquer comme acheté → direction le Frigo">✓</div>
               <div class="item-body">
@@ -484,10 +491,17 @@
         </div>
 
         <div v-if="fridgeItemsList.length" class="list-sort-row">
+          <div class="list-search">
+            <input class="input" type="text" enterkeyhint="search" :value="fridgeQuery" @input="fridgeQuery=$event.target.value" placeholder="🔍 Chercher un ingrédient" aria-label="Chercher un ingrédient dans le Frigo" autocomplete="off" />
+            <button v-if="fridgeQuery" class="list-search-clear" @click="fridgeQuery=''" title="Effacer la recherche" aria-label="Effacer la recherche">✕</button>
+          </div>
           <button class="filter-toggle-btn frigo-sort-btn" @click="toggleFrigoSort" title="Inverser l'ordre des articles dans chaque rayon">⇅ {{ frigoSortDir==='asc' ? 'A → Z' : 'Z → A' }}</button>
         </div>
 
-        <div v-for="group in fridgeDisplayGrouped" :key="group.name">
+        <p v-for="name in fridgeBasics" :key="name" class="search-note">{{ name }} : <button class="link-btn" @click="activeTab='indispensables'">voir les Indispensables</button></p>
+        <p v-if="fridgeQuery.trim() && !fridgeShown.length && !fridgeBasics.length" class="search-note">Aucun résultat pour « {{ fridgeQuery }} ».</p>
+
+        <div v-for="group in fridgeShown" :key="group.name">
           <div class="list-group-title">
             <span>{{ group.name }} ({{ group.items.length }})</span>
           </div>
@@ -497,6 +511,7 @@
                 <div class="item-name">{{ item.name }}</div>
                 <div class="item-qty">{{ item.unit ? formatQty(item.qty, item.unit) : item.qty }}</div>
               </div>
+              <button class="edit-item-btn" @click="openRebuy(item)" title="Racheter (l'article reste au Frigo)" aria-label="Racheter">🛒</button>
               <button class="edit-item-btn return-btn" @click="returnToShoppingList(item)" title="Remettre dans la liste de courses" aria-label="Remettre dans la liste de courses">↩</button>
               <button class="edit-item-btn" @click="openFridgeEdit(item)" title="Modifier nom / unité / quantité">✏️</button>
               <button class="remove-x" @click="removeFridgeItemAction(item.key)" title="Retirer (utilisé ou jeté en dehors de l'app)">✕</button>
@@ -1178,6 +1193,37 @@
           <div class="confirm-actions">
             <button class="btn btn-outline" @click="cancelManualEdit">Annuler</button>
             <button class="btn btn-primary" @click="confirmManualEdit">Enregistrer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- Racheter un article du Frigo -->
+    <!-- ============================================================ -->
+    <div v-if="rebuy" class="modal-overlay center-overlay" @click.self="cancelRebuy">
+      <div class="modal-sheet modal-center">
+        <div class="confirm-box" style="text-align:left;">
+          <h3 class="text-center">🛒 Racheter « {{ rebuy.name }} »</h3>
+          <p class="text-center text-light" style="font-size:12.5px;">Il reste au Frigo et s'ajoute aux courses.</p>
+          <p v-if="rebuyListed" class="text-center rebuy-listed">Déjà dans les courses : {{ rebuyListed }}. Ta quantité s'y ajoutera.</p>
+          <div style="display:flex;gap:8px;" class="mt-16">
+            <div class="field" style="flex:1;">
+              <label class="field-label">Quantité</label>
+              <input class="input" type="number" min="0" step="any" v-model="rebuy.qty" @keyup.enter="confirmRebuy" />
+            </div>
+            <div class="field" style="flex:1;">
+              <label class="field-label">Unité</label>
+              <select class="input" v-model="rebuy.unit">
+                <option v-for="u in rebuy.units" :key="u" :value="u">{{ u }}</option>
+              </select>
+            </div>
+          </div>
+          <p v-if="rebuy.qty === ''" class="text-light" style="font-size:12px;">Sans quantité, cocher l'achat n'augmentera pas le stock du Frigo.</p>
+          <p v-else-if="rebuy.pack" class="text-light" style="font-size:12px;">Conditionnement : {{ rebuy.pack }}.</p>
+          <div class="confirm-actions">
+            <button class="btn btn-outline" @click="cancelRebuy">Annuler</button>
+            <button class="btn btn-primary" @click="confirmRebuy">Ajouter aux courses</button>
           </div>
         </div>
       </div>

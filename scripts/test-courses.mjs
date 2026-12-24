@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase,
-  mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from '../js/courses-logic.js';
+  mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface,
+  rebuyDefaults, linesFor } from '../js/courses-logic.js';
 import { registerCustomIngredients } from '../js/ingredients-ref.js';
 
 // Quantité facultative
@@ -100,4 +101,14 @@ const res = needsToResurface(
 assert.deepEqual(res.unhide, ['a|piece', 'b|piece', 'c|piece', 'x|au-gout']);
 // quantité fixée à la main effacée seulement si le besoin a augmenté ET n'est pas couvert par le Frigo
 assert.deepEqual(res.resetQty, ['a|piece', 'c|piece']);
+// 🛒 Racheter : un conditionnement proposé quand il existe, sinon quantité vide dans l'unité du Frigo
+assert.deepEqual(rebuyDefaults({ unit: 'ml', qty: 300 }, 'Lait'), { qty: 1000, unit: 'ml', packLabel: 'brique' });
+assert.deepEqual(rebuyDefaults({ unit: 'pièce', qty: 2 }, 'Yaourt'), { qty: 125, unit: 'g', packLabel: 'pot' });
+assert.deepEqual(rebuyDefaults({ unit: 'pièce', qty: 2 }, 'Carotte'), { qty: '', unit: 'pièce', packLabel: '' });
+assert.deepEqual(rebuyDefaults({ unit: '', qty: 0 }, 'Carotte'), { qty: '', unit: 'pièce', packLabel: '' });
+
+// Déjà dans les courses : mêmes ingrédients quelle que soit l'unité ou l'orthographe
+const listed = [{ name: 'Carottes', unit: 'pièce' }, { name: 'Carotte', unit: 'g' }, { name: 'Riz', unit: 'g' }];
+assert.deepEqual(linesFor(listed, 'Carotte'), listed.slice(0, 2));
+assert.deepEqual(linesFor(listed, 'Lait'), []);
 console.log('courses OK');

@@ -6,6 +6,7 @@
 import { normalizeKey } from './utils.js';
 import { unitOptionsFor, defaultUnitFor, normText, canonicalName } from './ingredients-ref.js';
 import { toBase } from './units-logic.js';
+import { PACKAGING } from './packaging-data.js';
 
 /** Quantité facultative : vide -> null ; sinon un nombre strictement positif. */
 export function parseOptionalQty(raw) {
@@ -99,6 +100,19 @@ export function splitEditedTotal(total, manualQty) {
 /** ↩ : la ligne à ajouter aux courses pour un article du Frigo (quantité 0 = non précisée). */
 export function returnEntry(fridgeItem, name, id) {
   return { id, name, unit: fridgeItem.unit || baseUnit(name), qty: fridgeItem.qty > 0 ? fridgeItem.qty : null };
+}
+
+/** 🛒 Racheter : quantité proposée (un conditionnement s'il existe, sinon vide). */
+export function rebuyDefaults(fridgeItem, name) {
+  const entry = PACKAGING[canonicalName(name)];
+  if (entry?.pack) return { qty: entry.pack.qty, unit: entry.base, packLabel: entry.pack.label };
+  return { qty: '', unit: fridgeItem.unit || baseUnit(name), packLabel: '' };
+}
+
+/** Lignes de courses du même ingrédient, quelle que soit l'unité. */
+export function linesFor(lines, name) {
+  const wanted = canonicalName(name);
+  return lines.filter((l) => canonicalName(l.name) === wanted);
 }
 
 /**

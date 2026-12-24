@@ -16,7 +16,8 @@ import { createStore, loadSortPrefs, saveSortPrefs } from './store.js';
 import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
-import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
+import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface, rebuyDefaults, linesFor } from './courses-logic.js';
+import { searchGroups, missingBasics } from './search-logic.js';
 import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
 import { seasonInfo, rankSuggestions, fillSlots } from './suggest-logic.js';
@@ -130,6 +131,9 @@ const app = Vue.createApp({
       editNameFocused: false,
       pendingRemoveItem: null,
       collapsedCategories: [],
+      coursesQuery: "", // recherche d'un ingrédient dans les Courses
+      fridgeQuery: "",  // idem dans le Frigo
+      rebuy: null,      // fenêtre 🛒 Racheter du Frigo
       quantityOverrides: {},
       qtyEditItem: null,
       qtyEditInput: "",
@@ -468,6 +472,22 @@ const app = Vue.createApp({
       }
       // Sert à l'écran et au texte partagé.
       return sortGroups(order.filter(c => groups[c] && groups[c].length).map(c => ({ name: c, items: groups[c] })), this.coursesSortDir);
+    },
+    // Recherche : filtre l'affichage seulement (le partage de la liste reste complet).
+    coursesShown() {
+      void this.customIngredients;
+      return searchGroups(this.shoppingListGrouped, this.coursesQuery);
+    },
+    coursesBasics() { return missingBasics(this.staplesList, this.coursesShown, this.coursesQuery); },
+    fridgeShown() {
+      void this.customIngredients;
+      return searchGroups(this.fridgeDisplayGrouped, this.fridgeQuery);
+    },
+    fridgeBasics() { return missingBasics(this.staplesList, this.fridgeShown, this.fridgeQuery); },
+    // Ce que la liste de courses contient déjà pour l'article qu'on rachète.
+    rebuyListed() {
+      if (!this.rebuy) return "";
+      return linesFor(this.shoppingList, this.rebuy.name).map(line => this.lineQtyText(line)).join(" + ");
     },
     // v0.7 : Frigo affiché et calculé, une ligne par ingrédient dans son unité de calcul.
     fridgeItems() {
@@ -811,6 +831,7 @@ const app = Vue.createApp({
       this.openDropdown = null;
     },
     toggleCategory(name) {
+      if (this.coursesQuery.trim()) return; // pendant une recherche, les rayons restent ouverts
       const i = this.collapsedCategories.indexOf(name);
       if (i >= 0) this.collapsedCategories.splice(i, 1);
       else this.collapsedCategories.push(name);
@@ -1056,6 +1077,7 @@ const app = Vue.createApp({
         await this.store.addToFridge(key, name, unit, qty);
         await this.refreshFridge();
         this.newFridgeItemName = ""; this.newFridgeItemQty = ""; this.newFridgeItemUnit = "g";
+        this.fridgeQuery = "";
         this.showToast(`${name} ajouté au Frigo 🧊`);
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
@@ -1569,6 +1591,37 @@ const app = Vue.createApp({
         this.notifyAdded(listBefore);
       });
     },
+    lineQtyText(line) {
+      if (line.pack) return this.packText(line.pack);
+      return !line.isAuGout && line.buyQty ? formatQty(line.buyQty, line.unit) : "à préciser";
+    },
+    // 🛒 : l'article reste au Frigo et s'ajoute à la liste de courses.
+    async openRebuy(item) {
+      await this.runOnce("rebuy:" + item.key, async () => {
+        const name = await this.ensureKnownIngredient(item.name);
+        if (!name) return;
+        const d = rebuyDefaults(item, name);
+        const pack = d.packLabel ? this.packText({ count: 1, label: d.packLabel, size: d.qty, unit: d.unit }) : "";
+        this.rebuy = { key: item.key, name, qty: d.qty, unit: d.unit, pack, units: editUnitOptions(name, name, d.unit) };
+      });
+    },
+    cancelRebuy() { this.rebuy = null; },
+    async confirmRebuy() {
+      const form = this.rebuy;
+      if (!form) return;
+      const parsed = parseOptionalQty(form.qty);
+      if (!parsed.ok) { this.showToast("Indique une quantité supérieure à 0, ou laisse vide"); return; }
+      await this.runOnce("rebuy:" + form.key, async () => {
+        try {
+          const listBefore = this.shoppingList;
+          await this.store.addManualItem({ id: "manual-" + uid(), name: form.name, qty: parsed.qty, unit: form.unit });
+          await this.refreshOverrides();
+          this.notifyAdded(listBefore);
+          this.rebuy = null;
+          this.showToast(`${form.name} → liste de courses 🛒`);
+        } catch (e) { this.showToast(this.friendlyError(e)); }
+      });
+    },
     // Cocher un article pendant les courses : il quitte la liste et rejoint
     // le Frigo avec la quantité réellement achetée (buyQty), pas le besoin
     // théorique. Cumulatif : s'il y en avait déjà, ça s'additionne.
@@ -1678,6 +1731,7 @@ const app = Vue.createApp({
         await this.refreshOverrides();
         this.notifyAdded(listBefore);
         this.newItemName = ""; this.newItemQty = ""; this.newItemUnit = "pièce";
+        this.coursesQuery = ""; // sinon l'article ajouté peut rester masqué
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
     async shareShoppingList() {

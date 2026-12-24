@@ -328,6 +328,23 @@ create policy "family_settings_family" on family_settings for all
   with check (family_id = my_family_id());
 
 -- ============================================================================
+-- v0.8 (supabase/v08-hidden-suggestions.sql) : recettes « Ne plus proposer » dans
+-- les suggestions de la semaine.
+-- ============================================================================
+create table if not exists hidden_suggestions (
+  family_id uuid not null references families(id) on delete cascade,
+  recipe_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (family_id, recipe_id)
+);
+alter table hidden_suggestions replica identity full;
+alter table hidden_suggestions enable row level security;
+drop policy if exists "hidden_suggestions_family" on hidden_suggestions;
+create policy "hidden_suggestions_family" on hidden_suggestions for all
+  using (family_id = my_family_id())
+  with check (family_id = my_family_id());
+
+-- ============================================================================
 -- Fonction pour rejoindre une famille via son code d'invitation
 -- (SECURITY DEFINER : nécessaire pour pouvoir chercher le code sans exposer
 -- la table families à une lecture publique)
@@ -363,7 +380,7 @@ begin
   foreach t in array array[
     'weekly_selections', 'list_overrides', 'fridge_items',
     'custom_recipes', 'recipe_overrides', 'quantity_overrides', 'favorites',
-    'week_ideas', 'custom_ingredients', 'cooked_log', 'family_settings'
+    'week_ideas', 'custom_ingredients', 'cooked_log', 'family_settings', 'hidden_suggestions'
   ]
   loop
     if not exists (

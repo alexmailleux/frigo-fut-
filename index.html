@@ -155,7 +155,7 @@
           </button>
           <div class="dropdown-wrap" style="flex:1;" :style="{zIndex: openDropdown==='sort' ? 60 : 36}">
             <button class="filter-toggle-btn sort-btn" style="width:100%;" @click="toggleDropdown('sort')">
-              ⇅ {{ ({name:'Nom', duration:'Durée', difficulty:'Difficulté', popularity:'Popularité', lastCooked:'Dernière cuisson'}[sortBy] || 'Par défaut') }}
+              ⇅ {{ ({name:'Nom', duration:'Durée', difficulty:'Difficulté', popularity:'Popularité', lastCooked:'Dernière cuisson', season:'De saison'}[sortBy] || 'Par défaut') }}
               <span class="caret">▾</span>
             </button>
             <div v-if="openDropdown==='sort'" class="dropdown-panel">
@@ -165,6 +165,7 @@
               <div class="dropdown-option" @click="setSortBy('difficulty')">Difficulté</div>
               <div class="dropdown-option" @click="setSortBy('popularity')">Popularité</div>
               <div class="dropdown-option" @click="setSortBy('lastCooked')">Dernière cuisson</div>
+              <div class="dropdown-option" @click="setSortBy('season')">De saison</div>
             </div>
           </div>
           <button class="filter-toggle-btn sort-dir-btn" @click="toggleSortDir"
@@ -322,6 +323,7 @@
               <h3>{{ recipe.title }}</h3>
               <div class="subtitle">{{ recipe.subtitle }}</div>
               <div class="meta">⏱ {{ recipe.prepMinutes }} min · {{ recipe.difficulty }}</div>
+              <div v-if="seasonByRecipe[recipe.id]?.isSeasonal" class="meta season-meta">🌿 De saison</div>
               <div v-if="recipeCookStats[recipe.id]" class="meta cook-meta">{{ cookSummary(recipe.id, true) }}</div>
               <div v-if="showFridgeOnly && fridgeMatchCounts[recipe.id]" class="meta" style="color:var(--yellow-dark);font-weight:800;">🧊 {{ fridgeMatchCounts[recipe.id] }} ingrédient{{ fridgeMatchCounts[recipe.id]>1?'s':'' }} du Frigo</div>
             </div>
@@ -377,6 +379,26 @@
             <button class="remove-x" @click.stop="quickRemoveIdea(idea.id)">✕</button>
           </li>
         </ul>
+
+        <!-- v0.8 : suggestions de la semaine (saison, Frigo et restes, goûts, variété) -->
+        <div v-if="weekSuggestions.length" class="videfrigo-ribbon suggestions-ribbon mt-16">
+          <h3 class="suggestions-title">✨ Suggestions de la semaine</h3>
+          <div v-for="s in weekSuggestions" :key="s.id" class="template-idea-item suggestion-item" @click="openRecipe(s.id)">
+            <div class="emoji">{{ s.recipe.emoji }}</div>
+            <div class="item-body">
+              <div class="item-name">{{ s.recipe.title }}</div>
+              <div class="item-hint">⏱ {{ s.recipe.prepMinutes }} min<span v-if="s.reasons.length"> · {{ s.reasons.join(' · ') }}</span></div>
+            </div>
+            <div class="suggestion-actions">
+              <span v-if="isSelected(s.id)" class="suggestion-added" title="Dans ta semaine">✓</span>
+              <template v-else>
+                <button class="suggestion-btn suggestion-add" @click.stop="addSuggestion(s.id)" title="Ajouter à ma semaine" aria-label="Ajouter à ma semaine">➕</button>
+                <button class="suggestion-btn" @click.stop="hideSuggestion(s.id)" title="Ne plus proposer" aria-label="Ne plus proposer">👎</button>
+              </template>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-block mt-16" @click="nextSuggestions">🔄 Autres idées</button>
+        </div>
       </section>
 
       <!-- ============================= TAB: COURSES ============================= -->
@@ -677,12 +699,23 @@
             <p v-if="isBrave && (pushStatus==='off' || pushStatus==='denied')" class="text-light" style="font-size:12px;margin:10px 0 0;">Avec Brave : dans ses paramètres, rubrique Confidentialité, active « Utiliser les services Google pour la messagerie push » (« Use Google services for push messaging »), puis ferme et rouvre Brave.</p>
           </div>
 
+          <!-- Recettes écartées des suggestions (v0.8) -->
+          <div class="card mt-16">
+            <h2>👎 Recettes écartées des suggestions</h2>
+            <p v-if="!hiddenRecipes.length" class="text-light" style="font-size:12px;margin:4px 0 0;">Aucune. Le bouton 👎 d'une suggestion l'ajoute ici.</p>
+            <div v-for="r in hiddenRecipes" :key="r.id" class="hidden-recipe-row">
+              <span>{{ r.emoji }} {{ r.title }}</span>
+              <button class="link-btn" @click="unhideSuggestion(r.id)">Réactiver</button>
+            </div>
+            <p v-if="hiddenRecipes.length && storeMode==='supabase'" class="text-light" style="font-size:12px;margin:8px 0 0;">Partagé avec ton foyer.</p>
+          </div>
+
           <!-- Sauvegarde (v0.5.5) -->
           <div class="card mt-16">
             <h2>💾 Sauvegarde</h2>
             <p class="text-light" style="font-size:12px;margin:4px 0 10px;">Le fichier est créé sur cet appareil et enregistré dans tes téléchargements. Rien n'est envoyé ailleurs.</p>
             <button class="btn btn-primary btn-block" @click="downloadBackup">Télécharger la sauvegarde complète (.json)</button>
-            <p class="text-light" style="font-size:12px;margin:6px 0 12px;">Recettes ajoutées et modifiées, favoris, semaine, courses, Frigo, ingrédients ajoutés, cuissons, réglages du foyer.</p>
+            <p class="text-light" style="font-size:12px;margin:6px 0 12px;">Recettes ajoutées et modifiées, favoris, semaine, courses, Frigo, ingrédients ajoutés, cuissons, réglages du foyer, recettes écartées.</p>
             <button class="btn btn-secondary btn-block" @click="downloadRecipesText">Télécharger mes recettes (.txt)</button>
             <p class="text-light" style="font-size:12px;margin:6px 0 0;">{{ householdRecipeCount }} recette{{ householdRecipeCount > 1 ? 's' : '' }} ajoutée{{ householdRecipeCount > 1 ? 's' : '' }} ou modifiée{{ householdRecipeCount > 1 ? 's' : '' }}, en texte lisible.</p>
             <button class="btn btn-secondary btn-block mt-16" @click="downloadLibrarySql">Télécharger la bibliothèque (.sql)</button>
@@ -872,6 +905,7 @@
             <span>⏱ {{ openRecipe_.prepMinutes }} min</span>
             <span>👩‍🍳 {{ openRecipe_.difficulty }}</span>
             <span>🔥 {{ openRecipe_.kcal }} kcal/portion</span>
+            <span v-if="seasonByRecipe[openRecipeId]?.isSeasonal">🌿 De saison</span>
           </div>
           <div class="cook-line">
             <span>🍳 {{ cookSummary(openRecipeId) }}</span>

@@ -23,7 +23,8 @@ const EMPTY = {
   quantityOverrides: () => ({}),
   customIngredients: () => [],
   cookedLog: () => [],
-  householdSettings: () => ({ defaultServings: null })
+  householdSettings: () => ({ defaultServings: null }),
+  hiddenSuggestions: () => [] // v0.8 : recettes « Ne plus proposer »
 };
 export const BACKUP_SECTIONS = Object.keys(EMPTY);
 

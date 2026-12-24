@@ -19,6 +19,7 @@ import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextS
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
+import { seasonInfo, rankSuggestions, PAGE_SIZE } from './suggest-logic.js';
 import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
@@ -76,6 +77,10 @@ const app = Vue.createApp({
       showNeverCooked: false,
       videFrigoOpen: true,
       forgottenOpen: true,    // ruban « À refaire ? » (v0.5.5)
+      // v0.8 : suggestions de la semaine (onglet Ma semaine)
+      hiddenSuggestions: [],  // recettes « Ne plus proposer » (partagé par le foyer)
+      seenSuggestions: [],    // déjà montrées : « Autres idées » ne les repropose pas
+      addedSuggestions: [],   // ajoutées depuis la page affichée : elles y restent, cochées
       openTemplateId: null,
       recipeSearchQuery: "",
       recipeNameFocused: false,
@@ -346,7 +351,8 @@ const app = Vue.createApp({
         dir: this.sortDir,
         fridgeCounts: this.showFridgeOnly ? this.fridgeMatchCounts : null,
         favorites: this.favoriteRecipeIds,
-        cookStats: this.recipeCookStats
+        cookStats: this.recipeCookStats,
+        seasonShares: this.seasonShares
       });
     },
     openRecipe_() {
@@ -524,6 +530,41 @@ const app = Vue.createApp({
         exclude: this.weekSelections.map(s => s.recipeId)
       }).map(x => ({ ...x, recipe: this.recipeById(x.refId) }));
     },
+    // ------------------------------------------------ saison et suggestions (v0.8)
+    seasonByRecipe() {
+      const month = new Date().getMonth();
+      return Object.fromEntries(this.allRecipes.map(r => [r.id, seasonInfo(r, month)]));
+    },
+    seasonShares() {
+      return Object.fromEntries(Object.entries(this.seasonByRecipe).map(([id, s]) => [id, s.share]));
+    },
+    rankedSuggestions() {
+      // Une recette tout juste ajoutée depuis la liste reste à sa place tant qu'on ne demande pas
+      // d'autres idées : la liste ne saute pas sous le doigt.
+      const week = this.weekSelections
+        .filter(s => !this.addedSuggestions.includes(s.recipeId))
+        .map(s => ({ recipe: this.recipeById(s.recipeId), servings: s.servings }))
+        .filter(s => s.recipe);
+      return rankSuggestions({
+        recipes: this.allRecipes,
+        week,
+        fridge: this.fridgeItemsList,
+        favorites: this.favoriteRecipeIds,
+        cookStats: this.recipeCookStats,
+        hidden: this.hiddenSuggestions,
+        proteinTags: PROTEIN_TAGS,
+        originTags: ORIGIN_TAGS,
+        seen: this.seenSuggestions
+      });
+    },
+    weekSuggestions() {
+      return this.rankedSuggestions.slice(0, PAGE_SIZE)
+        .map(s => ({ ...s, recipe: this.recipeById(s.id) }));
+    },
+    hiddenRecipes() {
+      return this.hiddenSuggestions.map(id => this.recipeById(id)).filter(Boolean)
+        .sort((a, b) => a.title.localeCompare(b.title, "fr"));
+    },
     statsRange() {
       return periodRange(this.statsPeriod, new Date(), { start: this.statsCustomStart, end: this.statsCustomEnd });
     },
@@ -578,15 +619,15 @@ const app = Vue.createApp({
       try {
         const s = this.store;
         const [customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
-          fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings] = await Promise.all([
+          fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings, hiddenSuggestions] = await Promise.all([
           s.getCustomRecipes(), s.getRecipeOverrides(), s.getFavorites(), s.getWeekSelections(), s.getWeekIdeas(),
           s.getOverrides(), s.getFridgeItems(), s.getQuantityOverrides(), s.getCustomIngredients(),
-          s.getCookedLog(), s.getHouseholdSettings()
+          s.getCookedLog(), s.getHouseholdSettings(), s.getHiddenSuggestions()
         ]);
         const now = new Date();
         const backup = buildBackup({
           data: { customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
-            fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings },
+            fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings, hiddenSuggestions },
           mode: this.storeMode, familyName: this.family?.name, now
         });
         this.downloadFile(backupFileName("json", now), JSON.stringify(backup, null, 2), "application/json");
@@ -1142,7 +1183,8 @@ const app = Vue.createApp({
       await Promise.all([
         this.refreshWeekSelections(), this.refreshOverrides(),
         this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites(),
-        this.refreshWeekIdeas(), this.refreshCookedLog(), this.refreshHouseholdSettings()
+        this.refreshWeekIdeas(), this.refreshCookedLog(), this.refreshHouseholdSettings(),
+        this.refreshHiddenSuggestions()
       ]);
     },
     subscribeRealtime() {
@@ -1186,6 +1228,7 @@ const app = Vue.createApp({
       this.weekIdeas = [];
       this.cookedLog = [];
       this.householdSettings = { defaultServings: null };
+      this.hiddenSuggestions = []; this.addedSuggestions = []; this.seenSuggestions = [];
       this.accountTab = "stats";
     },
 
@@ -1285,6 +1328,46 @@ const app = Vue.createApp({
         await this.refreshWeekSelections();
         if (!previous || servings > previous.servings) await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
         this.showToast("Ajoutée à ta semaine 👍");
+      } catch (e) { this.showToast(this.friendlyError(e)); }
+    },
+    // ------------------------------------------------ suggestions de la semaine (v0.8)
+    nextSuggestions() {
+      const shown = [...this.seenSuggestions, ...this.weekSuggestions.map(s => s.id)];
+      // Plus rien de nouveau après cette page : on repart du début.
+      const left = this.rankedSuggestions.length - this.weekSuggestions.length;
+      this.seenSuggestions = left > 0 ? shown : [];
+      this.addedSuggestions = [];
+    },
+    async addSuggestion(id) {
+      const recipe = this.recipeById(id);
+      if (!recipe || this.isSelected(id)) return;
+      try {
+        const servings = initialServings({ recipe, householdDefault: this.householdSettings.defaultServings });
+        const before = this.aggregatedIngredients;
+        this.addedSuggestions = [...this.addedSuggestions, id];
+        await this.store.upsertWeekSelection(id, servings);
+        await this.refreshWeekSelections();
+        await this.resurfaceNeeds(before, this.recipeKeys(id));
+        this.showToast("Ajoutée à ta semaine 👍");
+      } catch (e) {
+        this.addedSuggestions = this.addedSuggestions.filter(x => x !== id);
+        this.showToast(this.friendlyError(e));
+      }
+    },
+    async refreshHiddenSuggestions() { this.hiddenSuggestions = await this.store.getHiddenSuggestions(); },
+    async hideSuggestion(id) {
+      try {
+        this.hiddenSuggestions = await this.store.hideSuggestion(id);
+        this.showToast("Elle ne sera plus proposée (Mon compte pour annuler)");
+      } catch (e) {
+        console.info("Recette non écartée", e);
+        this.showToast("Indisponible pour l'instant");
+      }
+    },
+    async unhideSuggestion(id) {
+      try {
+        this.hiddenSuggestions = await this.store.unhideSuggestion(id);
+        this.showToast("Elle pourra de nouveau être proposée");
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
     async removeFromWeek() {

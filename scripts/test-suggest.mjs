@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { SEASON, YEAR_ROUND } from '../js/season-data.js';
 import { getIngredient } from '../js/ingredients-ref.js';
-import { seasonInfo, weekKey, rankSuggestions, suggestionPage } from '../js/suggest-logic.js';
+import { seasonInfo, weekKey, rankSuggestions, PAGE_SIZE } from '../js/suggest-logic.js';
 
 const line = (name, qty = 1, unit = 'pièce') => ({ name, label: name, qty, unit });
 const recipe = (id, ingredients, tags = ['Plat principal']) => ({ id, title: id, tags, baseServings: 4, ingredients });
@@ -117,16 +117,31 @@ const many = [
 const all = rank(many);
 assert.equal(all.length, 16);
 assert.equal(new Set(ids(all)).size, 16);
-const first = ids(suggestionPage(all, 0));
-assert.equal(first.length, 5);
+const first = ids(all.slice(0, PAGE_SIZE));
 assert.ok(first.filter((id) => id.startsWith('poulet')).length <= 3, first.join());
-assert.notDeepEqual(ids(suggestionPage(all, 1)), first);
-assert.deepEqual(ids(suggestionPage(all, 3)), [ids(all)[15]]); // dernière page
-assert.deepEqual(ids(suggestionPage(all, 4)), first);          // puis on recommence
-assert.deepEqual(suggestionPage([], 2), []);
+
+// « Autres idées » : jamais une recette déjà montrée, même si la semaine a changé entre-temps
+const second = ids(rank(many, { seen: first, week: [{ recipe: many.find((r) => r.id === first[0]), servings: 4 }] }));
+assert.ok(second.length && !second.some((id) => first.includes(id)), second.join());
+// tout a été montré : on recommence
+assert.equal(rank(many, { seen: ids(all) }).length, 16);
+assert.deepEqual(rank([], { seen: ['x'] }), []);
 
 // même semaine : même liste sur les deux téléphones ; la semaine suivante elle change
 assert.deepEqual(ids(rank([...many].reverse())), ids(all));
 assert.notDeepEqual(ids(rank(many, { now: new Date(2026, 11, 29) })), ids(all));
+
+/* ---------------------------------------------------------------- « Ne plus proposer », sur l'appareil */
+const memory = {};
+globalThis.localStorage = { getItem: (k) => memory[k] ?? null, setItem: (k, v) => { memory[k] = String(v); }, removeItem: (k) => { delete memory[k]; } };
+globalThis.window = {};
+const { createStore } = await import('../js/store.js');
+const store = createStore();
+assert.deepEqual(await store.getHiddenSuggestions(), []);
+assert.deepEqual(await store.hideSuggestion('a'), ['a']);
+assert.deepEqual(await store.hideSuggestion('a'), ['a']); // deux fois : une seule entrée
+assert.deepEqual(await store.hideSuggestion('b'), ['a', 'b']);
+assert.deepEqual(await store.unhideSuggestion('a'), ['b']);
+assert.deepEqual(await store.getHiddenSuggestions(), ['b']);
 
 console.log('test-suggest : OK');

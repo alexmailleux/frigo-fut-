@@ -99,15 +99,15 @@ function weekLeftovers(week, fridge) {
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /**
- * Toutes les recettes proposables, dans l'ordre : les 5 premières forment la première page,
- * les 5 suivantes « Autres idées », etc. La variété (protéine, origine) est assurée page par
- * page, en tenant compte des recettes déjà dans la semaine.
+ * Recettes proposables, dans l'ordre : les 5 premières sont celles à afficher. La variété
+ * (protéine, origine) tient compte des recettes déjà dans la semaine. `seen` = recettes déjà
+ * montrées (« Autres idées ») ; quand tout a été montré, on recommence.
  *
  * @returns [{ id, reasons: string[], season, score }]
  */
 export function rankSuggestions({
   recipes, now = new Date(), week = [], fridge = [], favorites = [], cookStats = {}, hidden = [],
-  proteinTags = [], originTags = []
+  proteinTags = [], originTags = [], seen = []
 }) {
   const month = now.getMonth();
   const rotation = weekKey(now);
@@ -158,7 +158,9 @@ export function rankSuggestions({
     });
   }
 
-  return diversify(scored, week.map((s) => s.recipe.tags || []), proteinTags, originTags)
+  const shown = new Set(seen);
+  const fresh = scored.filter((r) => !shown.has(r.id));
+  return diversify(fresh.length ? fresh : scored, week.map((s) => s.recipe.tags || []), proteinTags, originTags)
     .map(({ id, reasons, season, score }) => ({ id, reasons, season, score }));
 }
 
@@ -187,11 +189,4 @@ function diversify(scored, weekTags, proteinTags, originTags) {
     out.push(pick);
   }
   return out;
-}
-
-/** La page `page` (0 = première) ; après la dernière, on recommence au début. */
-export function suggestionPage(list, page, size = PAGE_SIZE) {
-  if (!list.length) return [];
-  const start = (page % Math.ceil(list.length / size)) * size;
-  return list.slice(start, start + size);
 }

@@ -17,7 +17,8 @@ const data = {
   quantityOverrides: {},
   customIngredients: [{ id: 'i1', name: 'Yuzu', rayon: 'Fruits & légumes', units: ['pièce'] }],
   cookedLog: [{ id: 'k1', kind: 'recipe', refId: 'r1', cookedAt: '2026-12-01T10:00:00.000Z' }],
-  householdSettings: { defaultServings: 2 }
+  householdSettings: { defaultServings: 2 },
+  hiddenSuggestions: ['r2']
 };
 
 t('format versionné, en-tête complet', () => {
@@ -34,7 +35,7 @@ t('toutes les rubriques, dans l\'ordre, avec leur nombre d\'éléments', () => {
   assert.deepEqual(Object.keys(b.data), BACKUP_SECTIONS);
   assert.deepEqual(b.counts, {
     customRecipes: 1, recipeOverrides: 1, favorites: 2, weekSelections: 1, weekIdeas: 0,
-    listOverrides: 2, fridgeItems: 1, quantityOverrides: 0, customIngredients: 1, cookedLog: 1, householdSettings: 1
+    listOverrides: 2, fridgeItems: 1, quantityOverrides: 0, customIngredients: 1, cookedLog: 1, householdSettings: 1, hiddenSuggestions: 1
   });
   assert.equal(b.familyName, null);
 });

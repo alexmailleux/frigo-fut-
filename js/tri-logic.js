@@ -2,7 +2,7 @@
  * tri-logic.js — v0.5.3 (étape 3)
  * Tris de l'interface. Logique pure, testable avec Node (scripts/test-tris.mjs).
  */
-const RECIPE_CRITERIA = ['name', 'duration', 'difficulty', 'popularity', 'lastCooked'];
+const RECIPE_CRITERIA = ['name', 'duration', 'difficulty', 'popularity', 'lastCooked', 'season'];
 const DIFFICULTY_RANK = { 'Facile': 0, 'Moyen': 1, 'Avancé': 2 };
 
 const byText = (a, b) => String(a).localeCompare(String(b), 'fr');
@@ -43,8 +43,10 @@ export function sortGroups(groups, dir) {
  *  - 'popularity' : sens « ↑ » = les plus cuisinées d'abord ; à égalité, nom A→Z
  *  - 'lastCooked' : sens « ↑ » = cuisinées il y a le plus longtemps d'abord ; jamais cuisinées
  *    à la fin dans les deux sens ; à égalité, nom A→Z
+ * v0.8 — `seasonShares` = { [recipeId]: part de saison 0…1, ou null sans produit de saison } :
+ *  - 'season' : sens « ↑ » = les plus de saison d'abord ; sans produit au milieu ; à égalité, nom A→Z
  */
-export function sortRecipes(list, { by = null, dir = 'asc', fridgeCounts = null, favorites = [], cookStats = {} } = {}) {
+export function sortRecipes(list, { by = null, dir = 'asc', fridgeCounts = null, favorites = [], cookStats = {}, seasonShares = {} } = {}) {
   const sign = dir === 'desc' ? -1 : 1;
   const title = (a, b) => byText(a.title, b.title);
   let compare = null;
@@ -68,6 +70,9 @@ export function sortRecipes(list, { by = null, dir = 'asc', fridgeCounts = null,
       if (!x || !y) return (!x - !y) || title(a, b); // jamais cuisinées : à la fin dans les deux sens
       return sign * (x - y) || title(a, b);
     };
+  } else if (by === 'season') {
+    const share = (r) => seasonShares[r.id] ?? 0.5;
+    compare = (a, b) => sign * (share(b) - share(a)) || title(a, b);
   }
 
   let out = [...list];

@@ -49,5 +49,14 @@ t('Courses et Frigo : choix indépendants, défaut A→Z', () => {
 });
 t('anciennes préférences (3.2, recettes seules) toujours lues', () => assert.deepEqual(cleanSortPrefs({ recipes: { by: 'name', dir: 'desc' } }), { recipes: { by: 'name', dir: 'desc' }, courses: 'asc', frigo: 'asc' }));
 
+// v0.8 : tri « De saison »
+t('de saison d\'abord, puis la part de saison ; sans produit au milieu ; à égalité nom A→Z', () => {
+  const list = [{ id: 'hors', title: 'A' }, { id: 'oui2', title: 'D' }, { id: 'moitie', title: 'C' }, { id: 'rien', title: 'B' }, { id: 'oui1', title: 'C' }];
+  const seasonShares = { hors: 0, oui2: 1, moitie: 0.75, rien: null, oui1: 1 };
+  assert.deepEqual(sortRecipes(list, { by: 'season', seasonShares }).map((r) => r.id), ['oui1', 'oui2', 'moitie', 'rien', 'hors']);
+  assert.deepEqual(sortRecipes(list, { by: 'season', dir: 'desc', seasonShares }).map((r) => r.id), ['hors', 'rien', 'moitie', 'oui1', 'oui2']);
+});
+t('le tri « De saison » est mémorisé', () => assert.equal(cleanSortPrefs({ recipes: { by: 'season' } }).recipes.by, 'season'));
+
 if (failures.length) { console.error('ÉCHECS (' + failures.length + ') :\n' + failures.join('\n')); process.exit(1); }
 console.log('OK — tris');

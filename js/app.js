@@ -19,7 +19,7 @@ import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextS
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
 import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
-import { seasonInfo, rankSuggestions, PAGE_SIZE } from './suggest-logic.js';
+import { seasonInfo, rankSuggestions, fillSlots } from './suggest-logic.js';
 import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
@@ -80,6 +80,7 @@ const app = Vue.createApp({
       // v0.8 : suggestions de la semaine (onglet Ma semaine)
       hiddenSuggestions: [],  // recettes « Ne plus proposer » (partagé par le foyer)
       seenSuggestions: [],    // déjà montrées : « Autres idées » ne les repropose pas
+      pinnedSuggestions: [],  // places figées après ➕ ou 👎, pour que la liste ne bouge pas
       addedSuggestions: [],   // ajoutées depuis la page affichée : elles y restent, cochées
       openTemplateId: null,
       recipeSearchQuery: "",
@@ -558,7 +559,7 @@ const app = Vue.createApp({
       });
     },
     weekSuggestions() {
-      return this.rankedSuggestions.slice(0, PAGE_SIZE)
+      return fillSlots(this.pinnedSuggestions, this.rankedSuggestions)
         .map(s => ({ ...s, recipe: this.recipeById(s.id) }));
     },
     hiddenRecipes() {
@@ -1228,7 +1229,7 @@ const app = Vue.createApp({
       this.weekIdeas = [];
       this.cookedLog = [];
       this.householdSettings = { defaultServings: null };
-      this.hiddenSuggestions = []; this.addedSuggestions = []; this.seenSuggestions = [];
+      this.hiddenSuggestions = []; this.addedSuggestions = []; this.seenSuggestions = []; this.pinnedSuggestions = [];
       this.accountTab = "stats";
     },
 
@@ -1337,6 +1338,10 @@ const app = Vue.createApp({
       const left = this.rankedSuggestions.length - this.weekSuggestions.length;
       this.seenSuggestions = left > 0 ? shown : [];
       this.addedSuggestions = [];
+      this.pinnedSuggestions = [];
+    },
+    pinSuggestions() {
+      this.pinnedSuggestions = this.weekSuggestions.map(s => s.id);
     },
     async addSuggestion(id) {
       const recipe = this.recipeById(id);
@@ -1344,6 +1349,7 @@ const app = Vue.createApp({
       try {
         const servings = initialServings({ recipe, householdDefault: this.householdSettings.defaultServings });
         const before = this.aggregatedIngredients;
+        this.pinSuggestions();
         this.addedSuggestions = [...this.addedSuggestions, id];
         await this.store.upsertWeekSelection(id, servings);
         await this.refreshWeekSelections();
@@ -1356,6 +1362,7 @@ const app = Vue.createApp({
     },
     async refreshHiddenSuggestions() { this.hiddenSuggestions = await this.store.getHiddenSuggestions(); },
     async hideSuggestion(id) {
+      this.pinSuggestions();
       try {
         this.hiddenSuggestions = await this.store.hideSuggestion(id);
         this.showToast("Elle ne sera plus proposée (Mon compte pour annuler)");

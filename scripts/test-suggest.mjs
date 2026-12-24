@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { SEASON, YEAR_ROUND } from '../js/season-data.js';
 import { getIngredient } from '../js/ingredients-ref.js';
-import { seasonInfo, weekKey, rankSuggestions, PAGE_SIZE } from '../js/suggest-logic.js';
+import { seasonInfo, weekKey, rankSuggestions, fillSlots, PAGE_SIZE } from '../js/suggest-logic.js';
 
 const line = (name, qty = 1, unit = 'pièce') => ({ name, label: name, qty, unit });
 const recipe = (id, ingredients, tags = ['Plat principal']) => ({ id, title: id, tags, baseServings: 4, ingredients });
@@ -126,6 +126,14 @@ assert.ok(second.length && !second.some((id) => first.includes(id)), second.join
 // tout a été montré : on recommence
 assert.equal(rank(many, { seen: ids(all) }).length, 16);
 assert.deepEqual(rank([], { seen: ['x'] }), []);
+
+// 👎 : la remplaçante prend la place de la recette écartée, les autres ne bougent pas
+const r = (id) => ({ id });
+assert.deepEqual(ids(fillSlots(['a', 'b', 'c'], [r('c'), r('d'), r('a'), r('e')], 3)), ['a', 'd', 'c']);
+// rien de figé : on suit le classement
+assert.deepEqual(ids(fillSlots([], [r('a'), r('b'), r('c'), r('d')], 3)), ['a', 'b', 'c']);
+// plus de candidate : la liste raccourcit
+assert.deepEqual(ids(fillSlots(['a', 'b', 'c'], [r('c'), r('a')], 3)), ['a', 'c']);
 
 // même semaine : même liste sur les deux téléphones ; la semaine suivante elle change
 assert.deepEqual(ids(rank([...many].reverse())), ids(all));

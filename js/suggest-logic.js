@@ -190,3 +190,20 @@ function diversify(scored, weekTags, proteinTags, originTags) {
   }
   return out;
 }
+
+/**
+ * Les `size` recettes à afficher, sans bousculer la liste : chaque id de `pinned` encore
+ * proposable garde sa place, et une recette partie est remplacée au même endroit par la
+ * mieux classée qui n'est pas déjà affichée. `pinned` vide = simple début du classement.
+ */
+export function fillSlots(pinned, ranked, size = PAGE_SIZE) {
+  const byId = new Map(ranked.map((r) => [r.id, r]));
+  const kept = new Set(pinned);
+  const spare = ranked.filter((r) => !kept.has(r.id));
+  const out = [];
+  for (let i = 0; i < size; i++) {
+    const next = byId.get(pinned[i]) || spare.shift();
+    if (next) out.push(next);
+  }
+  return out;
+}

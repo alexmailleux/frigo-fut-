@@ -7,6 +7,7 @@
  */
 import { normalizeKey, scaledQty } from './utils.js';
 import { canonicalName, recipeIngredientCanons, isKnownRecipeName, resolveIngredient, isStaple, normText } from './ingredients-ref.js';
+import { toBase, stockKey } from './units-logic.js';
 
 /** Nom utilisé hors de la fiche recette. Une ligne composée (« Sel et poivre ») reste telle quelle. */
 export function lineName(label) {
@@ -114,15 +115,18 @@ export function aggregateRecipeLines(selections) {
   const map = new Map();
   for (const { recipe, servings } of selections) {
     for (const ing of recipe.ingredients) {
-      const key = normalizeKey(ing.name, ing.unit);
       const basic = isBasicLine(ing.label || ing.name, ing.unit);
+      // v0.7 : ce qui s'achète est compté dans une seule unité par ingrédient.
+      const convert = !basic && ing.unit !== 'au-gout';
+      const unit = convert ? toBase(ing.name, ing.unit, 0).unit : ing.unit;
+      const key = convert ? stockKey(ing.name, ing.unit) : normalizeKey(ing.name, ing.unit);
       const bucket = key + (basic ? '#basique' : '');
       if (!map.has(bucket)) {
-        map.set(bucket, { key, name: ing.name, unit: ing.unit, totalQty: 0, isAuGout: ing.unit === 'au-gout', isStaple: basic, sources: [] });
+        map.set(bucket, { key, name: ing.name, unit, totalQty: 0, isAuGout: ing.unit === 'au-gout', isStaple: basic, sources: [] });
       }
       const need = map.get(bucket);
       const qty = scaledQty(ing, servings, recipe.baseServings);
-      if (qty !== null) need.totalQty += qty;
+      if (qty !== null) need.totalQty += convert ? toBase(ing.name, ing.unit, qty).qty : qty;
       if (!need.sources.some((s) => s.recipeId === recipe.id)) need.sources.push({ recipeId: recipe.id, recipeTitle: recipe.title });
     }
   }

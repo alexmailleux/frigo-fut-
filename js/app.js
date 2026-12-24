@@ -17,8 +17,12 @@ import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface } from './courses-logic.js';
+import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
+import { seasonInfo, rankSuggestions, fillSlots } from './suggest-logic.js';
 import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
+import { addedNames, stillInList, createNotifier } from './push-logic.js';
+import { pushSupported, pushState, enablePush, disablePush, resyncPush, currentSubscription } from './push-client.js';
 import { FRIDGE_TEMPLATES, MAX_IDEAS, templateFitKey, ideasData, ideasComputed, ideasMethods, ideaContributions } from './fridge-ideas.js';
 
 const EMOJI_CHOICES = ["🍽️","🍜","🍝","🍛","🥘","🥗","🌮","🌯","🍲","🥙","🍳","🍕","🥩","🐟","🍚","🥑"];
@@ -75,6 +79,11 @@ const app = Vue.createApp({
       showNeverCooked: false,
       videFrigoOpen: true,
       forgottenOpen: true,    // ruban « À refaire ? » (v0.5.5)
+      // v0.8 : suggestions de la semaine (onglet Ma semaine)
+      hiddenSuggestions: [],  // recettes « Ne plus proposer » (partagé par le foyer)
+      seenSuggestions: [],    // déjà montrées : « Autres idées » ne les repropose pas
+      pinnedSuggestions: [],  // places figées après ➕ ou 👎, pour que la liste ne bouge pas
+      addedSuggestions: [],   // ajoutées depuis la page affichée : elles y restent, cochées
       openTemplateId: null,
       recipeSearchQuery: "",
       recipeNameFocused: false,
@@ -114,7 +123,7 @@ const app = Vue.createApp({
 
       // shopping list state
       overrides: { removed: [], manual: [] },
-      fridgeItems: {},
+      fridgeRaw: {}, // lignes du Frigo telles qu'en base
       newItemName: "",
       newItemQty: "",
       newItemUnit: "pièce",
@@ -161,6 +170,11 @@ const app = Vue.createApp({
       statsShowAllRecipes: false,
       pendingUncook: null,    // { kind, refId, entry, title }
       periodOptions: PERIODS,
+
+      // notifications (v0.9)
+      pushStatus: "unsupported", // 'unsupported' | 'denied' | 'off' | 'on'
+      pushBusy: false,
+      isBrave: !!navigator.brave, // Brave demande un réglage de plus pour recevoir les notifications
 
       toastMessage: "",
       _toastTimer: null,
@@ -345,7 +359,8 @@ const app = Vue.createApp({
         dir: this.sortDir,
         fridgeCounts: this.showFridgeOnly ? this.fridgeMatchCounts : null,
         favorites: this.favoriteRecipeIds,
-        cookStats: this.recipeCookStats
+        cookStats: this.recipeCookStats,
+        seasonShares: this.seasonShares
       });
     },
     openRecipe_() {
@@ -368,13 +383,13 @@ const app = Vue.createApp({
     modalIngredientsWithFridge() {
       return this.scaledIngredientsForModal.map(ing => {
         if (ing.isStaple) return { ...ing, hasFridge: false };
-        const key = normalizeKey(ing.name, ing.unit);
-        const exact = this.fridgeItems[key];
+        const exact = this.fridgeItems[stockKey(ing.name, ing.unit)];
+        const needed = toBase(ing.name, ing.unit, ing.qty).qty;
         if (exact) {
           return {
             ...ing, hasFridge: true, fridgeExact: true,
             fridgeQty: exact.qty, fridgeUnit: exact.unit,
-            covered: ing.qty != null && exact.qty >= ing.qty
+            covered: needed != null && exact.qty >= needed - 0.005
           };
         }
         const fuzzy = this.fridgeItemsList.find(f => namesOverlap(f.name, ing.name));
@@ -440,7 +455,8 @@ const app = Vue.createApp({
       const derived = this.shoppingListRaw.filter(i => !removed.has(i.key));
       void this.customIngredients; // le rapprochement des noms dépend du référentiel complété
       // v0.5.3 : une seule ligne par ingrédient + unité, les ajouts à la main s'additionnent.
-      return mergeShoppingLines(derived, this.overrides.manual);
+      return mergeShoppingLines(derived, this.overrides.manual)
+        .map(l => ({ ...l, pack: l.isAuGout ? null : packFor(l.name, l.unit, l.buyQty) }));
     },
     shoppingListGrouped() {
       void this.customIngredients; // se recalcule quand un ingrédient est ajouté
@@ -452,6 +468,11 @@ const app = Vue.createApp({
       }
       // Sert à l'écran et au texte partagé.
       return sortGroups(order.filter(c => groups[c] && groups[c].length).map(c => ({ name: c, items: groups[c] })), this.coursesSortDir);
+    },
+    // v0.7 : Frigo affiché et calculé, une ligne par ingrédient dans son unité de calcul.
+    fridgeItems() {
+      void this.customIngredients;
+      return mergeFridge(this.fridgeRaw);
     },
     staplesList() {
       return this.aggregatedIngredients.filter(i => i.isStaple);
@@ -517,6 +538,41 @@ const app = Vue.createApp({
         exclude: this.weekSelections.map(s => s.recipeId)
       }).map(x => ({ ...x, recipe: this.recipeById(x.refId) }));
     },
+    // ------------------------------------------------ saison et suggestions (v0.8)
+    seasonByRecipe() {
+      const month = new Date().getMonth();
+      return Object.fromEntries(this.allRecipes.map(r => [r.id, seasonInfo(r, month)]));
+    },
+    seasonShares() {
+      return Object.fromEntries(Object.entries(this.seasonByRecipe).map(([id, s]) => [id, s.share]));
+    },
+    rankedSuggestions() {
+      // Une recette tout juste ajoutée depuis la liste reste à sa place tant qu'on ne demande pas
+      // d'autres idées : la liste ne saute pas sous le doigt.
+      const week = this.weekSelections
+        .filter(s => !this.addedSuggestions.includes(s.recipeId))
+        .map(s => ({ recipe: this.recipeById(s.recipeId), servings: s.servings }))
+        .filter(s => s.recipe);
+      return rankSuggestions({
+        recipes: this.allRecipes,
+        week,
+        fridge: this.fridgeItemsList,
+        favorites: this.favoriteRecipeIds,
+        cookStats: this.recipeCookStats,
+        hidden: this.hiddenSuggestions,
+        proteinTags: PROTEIN_TAGS,
+        originTags: ORIGIN_TAGS,
+        seen: this.seenSuggestions
+      });
+    },
+    weekSuggestions() {
+      return fillSlots(this.pinnedSuggestions, this.rankedSuggestions)
+        .map(s => ({ ...s, recipe: this.recipeById(s.id) }));
+    },
+    hiddenRecipes() {
+      return this.hiddenSuggestions.map(id => this.recipeById(id)).filter(Boolean)
+        .sort((a, b) => a.title.localeCompare(b.title, "fr"));
+    },
     statsRange() {
       return periodRange(this.statsPeriod, new Date(), { start: this.statsCustomStart, end: this.statsCustomEnd });
     },
@@ -571,15 +627,15 @@ const app = Vue.createApp({
       try {
         const s = this.store;
         const [customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
-          fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings] = await Promise.all([
+          fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings, hiddenSuggestions] = await Promise.all([
           s.getCustomRecipes(), s.getRecipeOverrides(), s.getFavorites(), s.getWeekSelections(), s.getWeekIdeas(),
           s.getOverrides(), s.getFridgeItems(), s.getQuantityOverrides(), s.getCustomIngredients(),
-          s.getCookedLog(), s.getHouseholdSettings()
+          s.getCookedLog(), s.getHouseholdSettings(), s.getHiddenSuggestions()
         ]);
         const now = new Date();
         const backup = buildBackup({
           data: { customRecipes, recipeOverrides, favorites, weekSelections, weekIdeas, listOverrides,
-            fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings },
+            fridgeItems, quantityOverrides, customIngredients, cookedLog, householdSettings, hiddenSuggestions },
           mode: this.storeMode, familyName: this.family?.name, now
         });
         this.downloadFile(backupFileName("json", now), JSON.stringify(backup, null, 2), "application/json");
@@ -829,9 +885,13 @@ const app = Vue.createApp({
       const checked = await this.checkEditForm(this.fridgeEditForm, item);
       if (!checked) return;
       try {
-        await this.store.updateFridgeItem(item.key, checked.name, checked.unit, qty);
+        const savedKey = normalizeKey(checked.name, checked.unit);
+        const rawKeys = this.fridgeItems[item.key]?.rawKeys || [item.key];
+        const target = rawKeys.includes(savedKey) ? savedKey : rawKeys[0];
+        await this.store.updateFridgeItem(target, checked.name, checked.unit, qty);
+        for (const k of rawKeys) if (k !== target && k !== savedKey) await this.store.removeFridgeItem(k);
         // L'ancienne clé disparaît, ou le stock tombe à zéro : l'article redevient éligible aux courses.
-        const newKey = normalizeKey(checked.name, checked.unit);
+        const newKey = stockKey(checked.name, checked.unit);
         if (newKey !== item.key) await this.store.removeRemovedOverride(item.key);
         await this.refreshFridge();
         if (!(this.fridgeItems[newKey]?.qty > 0)) await this.store.removeRemovedOverride(newKey);
@@ -1035,7 +1095,24 @@ const app = Vue.createApp({
       registerCustomIngredients(list);
       this.customIngredients = list;
     },
-    async refreshFridge() { this.fridgeItems = await this.store.getFridgeItems(); },
+    async refreshFridge() { this.fridgeRaw = await this.store.getFridgeItems(); },
+    // v0.7 : les écritures portent sur les lignes d'origine d'un article affiché.
+    async takeFromFridge(key, qty) {
+      const entry = this.fridgeItems[key];
+      if (!entry) return false;
+      for (const op of subtractionPlan(entry, this.fridgeRaw, qty)) {
+        if (op.remove) await this.store.removeFridgeItem(op.key);
+        else await this.store.subtractFromFridge(op.key, op.qty);
+      }
+      return true;
+    },
+    async removeFromFridge(key) {
+      for (const rawKey of this.fridgeItems[key]?.rawKeys || [key]) await this.store.removeFridgeItem(rawKey);
+    },
+    packText(pack) {
+      const plural = pack.count > 1 ? "s" : "";
+      return `${pack.count} ${pack.label}${plural} (${pack.count > 1 ? "de " : ""}${formatQty(pack.size, pack.unit)})`;
+    },
     async refreshCustomRecipes() { this.customRecipes = await this.store.getCustomRecipes(); },
     // v0.6 : copie locale affichée tout de suite, puis vérification de la date en base ;
     // rechargement complet seulement si la bibliothèque a changé.
@@ -1087,6 +1164,83 @@ const app = Vue.createApp({
         this._libraryChecking = false;
       }
     },
+    // ---------------------------------------------------------------- notifications (v0.9)
+    async startPush() {
+      if (this.storeMode !== "supabase") return;
+      if (!this._notifier) {
+        this._notifier = createNotifier({
+          storage: localStorage,
+          filter: names => stillInList(names, this.shoppingList),
+          send: names => this.store.callNotify({ names }),
+        });
+      }
+      try { await resyncPush(this.store); }
+      catch (e) { console.info("Abonnement non réenregistré", e); }
+      this.pushStatus = await pushState().catch(() => "unsupported");
+      await this._notifier.flush(); // ajouts qui n'avaient pas pu partir
+    },
+    // Appelé après une action qui peut ajouter aux courses ; `before` = la liste d'avant.
+    notifyAdded(before) {
+      if (!this._notifier || this.familyMembers.length < 2) return;
+      this._notifier.add(addedNames(before, this.shoppingList));
+    },
+    async activatePush() {
+      this.pushBusy = true;
+      try {
+        if (await enablePush(this.store)) this.showToast("Notifications activées 🔔");
+      } catch (e) {
+        console.info("Activation impossible", e);
+        this.showToast(this.isBrave
+          ? "Brave bloque les notifications : voir la consigne sous le bouton"
+          : "Impossible d'activer les notifications sur ce téléphone");
+      }
+      this.pushStatus = await pushState();
+      this.pushBusy = false;
+    },
+    async deactivatePush() {
+      this.pushBusy = true;
+      try {
+        await disablePush(this.store);
+        this.showToast("Notifications désactivées sur ce téléphone");
+      } catch (e) { this.showToast(this.friendlyError(e)); }
+      this.pushStatus = await pushState();
+      this.pushBusy = false;
+    },
+    async testPush() {
+      this.pushBusy = true;
+      try {
+        const sub = await currentSubscription();
+        const result = await this.store.callNotify({ test: true, endpoint: sub?.endpoint });
+        this.showToast(result.sent ? "Essai envoyé 🔔" : "Essai non envoyé : désactive puis réactive les notifications");
+      } catch (e) {
+        const known = {
+          cle_absente: "La clé d'envoi manque dans Supabase (VAPID_PRIVATE_KEY)",
+          cle_incoherente: "La clé d'envoi dans Supabase ne correspond pas à la clé publique",
+        };
+        this.showToast(known[e.message] || "Essai non envoyé, réessaie dans un instant");
+      }
+      this.pushBusy = false;
+    },
+    // Toucher une notification ouvre l'onglet Courses, avec une liste à jour.
+    listenNotificationClicks() {
+      const params = new URLSearchParams(location.search);
+      if (params.get("tab") === "courses") {
+        this.activeTab = "courses";
+        history.replaceState(null, "", location.pathname);
+      }
+      // Quitter l'app envoie tout de suite les ajouts en attente (même si ce navigateur ne reçoit rien).
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") this._notifier?.flush();
+      });
+      if (!pushSupported()) return;
+      navigator.serviceWorker.addEventListener("message", async (event) => {
+        if (event.data?.type !== "open-courses") return;
+        this.activeTab = "courses";
+        if (this.session) await this.refreshAll();
+      });
+      navigator.serviceWorker.startMessages();
+    },
+
     async onTabVisible() {
       if (document.visibilityState !== "visible" || !this.booted) return;
       if (await this.recheckLibrary() && this.session) await this.refreshAll();
@@ -1114,7 +1268,8 @@ const app = Vue.createApp({
       await Promise.all([
         this.refreshWeekSelections(), this.refreshOverrides(),
         this.refreshFridge(), this.refreshQuantityOverrides(), this.refreshFavorites(),
-        this.refreshWeekIdeas(), this.refreshCookedLog(), this.refreshHouseholdSettings()
+        this.refreshWeekIdeas(), this.refreshCookedLog(), this.refreshHouseholdSettings(),
+        this.refreshHiddenSuggestions()
       ]);
     },
     subscribeRealtime() {
@@ -1148,16 +1303,23 @@ const app = Vue.createApp({
       await this.refreshFamily();
       await this.refreshAll();
       this.subscribeRealtime();
+      await this.startPush();
     },
     async handleSignOut() {
+      // v0.9 : ce téléphone ne doit plus recevoir les notifications du compte qui le quitte.
+      await this._notifier?.flush();
+      this._notifier?.clear();
+      await disablePush(this.store).catch(e => console.info("Désabonnement impossible", e));
+      this.pushStatus = await pushState();
       if (this._unsubscribe) this._unsubscribe();
       await this.store.signOut();
       this.session = null; this.profile = null; this.family = null; this.familyMembers = [];
       this.weekSelections = []; this.overrides = { removed: [], manual: [] }; this.customRecipes = [];
-      this.fridgeItems = {};
+      this.fridgeRaw = {};
       this.weekIdeas = [];
       this.cookedLog = [];
       this.householdSettings = { defaultServings: null };
+      this.hiddenSuggestions = []; this.addedSuggestions = []; this.seenSuggestions = []; this.pinnedSuggestions = [];
       this.accountTab = "stats";
     },
 
@@ -1241,9 +1403,13 @@ const app = Vue.createApp({
       if (this.isSelected(recipeId)) {
         try {
           const before = this.aggregatedIngredients;
+          const listBefore = this.shoppingList;
           await this.store.upsertWeekSelection(recipeId, next);
           await this.refreshWeekSelections();
-          if (delta > 0) await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
+          if (delta > 0) {
+            await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
+            this.notifyAdded(listBefore);
+          }
         } catch (e) { this.showToast(this.friendlyError(e)); }
       }
     },
@@ -1253,10 +1419,60 @@ const app = Vue.createApp({
         const servings = this.modalServings;
         const previous = this.weekSelections.find(s => s.recipeId === recipeId);
         const before = this.aggregatedIngredients;
+        const listBefore = this.shoppingList;
         await this.store.upsertWeekSelection(recipeId, servings);
         await this.refreshWeekSelections();
         if (!previous || servings > previous.servings) await this.resurfaceNeeds(before, this.recipeKeys(recipeId));
+        this.notifyAdded(listBefore);
         this.showToast("Ajoutée à ta semaine 👍");
+      } catch (e) { this.showToast(this.friendlyError(e)); }
+    },
+    // ------------------------------------------------ suggestions de la semaine (v0.8)
+    nextSuggestions() {
+      const shown = [...this.seenSuggestions, ...this.weekSuggestions.map(s => s.id)];
+      // Plus rien de nouveau après cette page : on repart du début.
+      const left = this.rankedSuggestions.length - this.weekSuggestions.length;
+      this.seenSuggestions = left > 0 ? shown : [];
+      this.addedSuggestions = [];
+      this.pinnedSuggestions = [];
+    },
+    pinSuggestions() {
+      this.pinnedSuggestions = this.weekSuggestions.map(s => s.id);
+    },
+    async addSuggestion(id) {
+      const recipe = this.recipeById(id);
+      if (!recipe || this.isSelected(id)) return;
+      try {
+        const servings = initialServings({ recipe, householdDefault: this.householdSettings.defaultServings });
+        const before = this.aggregatedIngredients;
+        const listBefore = this.shoppingList;
+        this.pinSuggestions();
+        this.addedSuggestions = [...this.addedSuggestions, id];
+        await this.store.upsertWeekSelection(id, servings);
+        await this.refreshWeekSelections();
+        await this.resurfaceNeeds(before, this.recipeKeys(id));
+        this.notifyAdded(listBefore);
+        this.showToast("Ajoutée à ta semaine 👍");
+      } catch (e) {
+        this.addedSuggestions = this.addedSuggestions.filter(x => x !== id);
+        this.showToast(this.friendlyError(e));
+      }
+    },
+    async refreshHiddenSuggestions() { this.hiddenSuggestions = await this.store.getHiddenSuggestions(); },
+    async hideSuggestion(id) {
+      this.pinSuggestions();
+      try {
+        this.hiddenSuggestions = await this.store.hideSuggestion(id);
+        this.showToast("Elle ne sera plus proposée (Mon compte pour annuler)");
+      } catch (e) {
+        console.info("Recette non écartée", e);
+        this.showToast("Indisponible pour l'instant");
+      }
+    },
+    async unhideSuggestion(id) {
+      try {
+        this.hiddenSuggestions = await this.store.unhideSuggestion(id);
+        this.showToast("Elle pourra de nouveau être proposée");
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
     async removeFromWeek() {
@@ -1318,7 +1534,7 @@ const app = Vue.createApp({
       await this.refreshShopping();
     },
     recipeKeys(recipeId) {
-      return (this.recipeById(recipeId)?.ingredients || []).map(i => normalizeKey(i.name, i.unit));
+      return (this.recipeById(recipeId)?.ingredients || []).map(i => stockKey(i.name, i.unit));
     },
     // ↩ : l'article quitte le Frigo et repart dans la liste de courses avec sa quantité.
     // On l'ajoute d'abord aux courses : en cas d'échec, il reste au Frigo.
@@ -1329,10 +1545,11 @@ const app = Vue.createApp({
         const current = this.fridgeItems[item.key];
         if (!current) return;
         const entry = returnEntry(current, name, "manual-" + uid());
+        const listBefore = this.shoppingList;
         try {
           await this.store.addManualItem(entry);
           try {
-            await this.store.removeFridgeItem(item.key);
+            await this.removeFromFridge(item.key);
           } catch (e) {
             await this.store.removeManualItem(entry.id).catch(() => {});
             throw e;
@@ -1349,6 +1566,7 @@ const app = Vue.createApp({
         } catch (e) { this.showToast(this.friendlyError(e)); }
         await this.refreshFridge();
         await this.refreshShopping();
+        this.notifyAdded(listBefore);
       });
     },
     // Cocher un article pendant les courses : il quitte la liste et rejoint
@@ -1384,7 +1602,7 @@ const app = Vue.createApp({
     // il redevient éligible si une recette en a besoin.
     async removeFridgeItemAction(key) {
       try {
-        await this.store.removeFridgeItem(key);
+        await this.removeFromFridge(key);
         await this.store.removeRemovedOverride(key);
         await this.refreshFridge();
         await this.refreshOverrides();
@@ -1399,13 +1617,16 @@ const app = Vue.createApp({
       const sel = this.weekSelections.find(s => s.recipeId === id);
       if (!recipe || !sel) return;
       try {
-        const touchedKeys = [];
+        const used = new Map(); // un même ingrédient peut figurer sur deux lignes
         for (const ing of recipe.ingredients) {
           if (isBasicLine(ing.label, ing.unit)) continue;
-          const key = normalizeKey(ing.name, ing.unit);
           const qty = scaledQty(ing, sel.servings, recipe.baseServings);
-          if (qty) { await this.store.subtractFromFridge(key, qty); touchedKeys.push(key); }
+          if (!qty) continue;
+          const key = stockKey(ing.name, ing.unit);
+          used.set(key, (used.get(key) || 0) + toBase(ing.name, ing.unit, qty).qty);
         }
+        const touchedKeys = [...used.keys()];
+        for (const [key, qty] of used) await this.takeFromFridge(key, qty);
         await this.refreshFridge();
         for (const key of touchedKeys) {
           if (!this.fridgeItems[key]) await this.store.removeRemovedOverride(key);
@@ -1452,8 +1673,10 @@ const app = Vue.createApp({
       }
       try {
         const item = { id: "manual-" + uid(), name, qty: parsed.qty, unit: choice.unit };
+        const listBefore = this.shoppingList;
         await this.store.addManualItem(item);
         await this.refreshOverrides();
+        this.notifyAdded(listBefore);
         this.newItemName = ""; this.newItemQty = ""; this.newItemUnit = "pièce";
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
@@ -1463,7 +1686,8 @@ const app = Vue.createApp({
       for (const group of this.shoppingListGrouped) {
         lines.push(group.name.toUpperCase());
         for (const item of group.items) {
-          const qtyText = (!item.isAuGout && item.buyQty !== null) ? this.formatQty(item.buyQty, item.unit) + " " : "";
+          const qtyText = item.pack ? this.packText(item.pack) + " "
+            : (!item.isAuGout && item.buyQty !== null) ? this.formatQty(item.buyQty, item.unit) + " " : "";
           lines.push(`- ${qtyText}${item.name}`);
         }
         lines.push("");
@@ -1691,6 +1915,8 @@ const app = Vue.createApp({
     }
     this.booted = true;
     document.addEventListener("visibilitychange", () => { this.onTabVisible(); });
+    this.listenNotificationClicks();
+    if (this.session) await this.startPush();
   }
 });
 

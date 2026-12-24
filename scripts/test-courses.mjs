@@ -17,10 +17,10 @@ assert.deepEqual(chooseUnit('Carotte', 'g'), { ok: true, unit: 'g' });
 assert.deepEqual(chooseUnit('Carotte', 'l'), { ok: false, unit: 'pièce' });
 
 // Fenêtres ✏️ : unités du référentiel + unité d'origine tant que le nom ne change pas
-assert.deepEqual(editUnitOptions('Carotte', 'Carotte', 'pièce'), ['pièce', 'g']);
-assert.deepEqual(editUnitOptions('Carotte', 'Carotte', 'cs'), ['pièce', 'g', 'cs']);
-assert.deepEqual(editUnitOptions('Riz', 'Carotte', 'cs'), ['g']);
-assert.deepEqual(editUnitOptions('Carotte', 'Carotte', null), ['pièce', 'g']);
+assert.deepEqual(editUnitOptions('Carotte', 'Carotte', 'pièce'), ['pièce', 'g', 'kg']); // v0.7 : kg proposé avec g
+assert.deepEqual(editUnitOptions('Carotte', 'Carotte', 'cs'), ['pièce', 'g', 'kg', 'cs']);
+assert.deepEqual(editUnitOptions('Riz', 'Carotte', 'cs'), ['g', 'kg']);
+assert.deepEqual(editUnitOptions('Carotte', 'Carotte', null), ['pièce', 'g', 'kg']);
 
 // Achat d'une ligne manuelle : clé nom|unité (plus jamais manual-xxx)
 const manual = (name, unit, qty) => ({ key: 'manual-abc', name, unit, buyQty: qty, isManual: true });

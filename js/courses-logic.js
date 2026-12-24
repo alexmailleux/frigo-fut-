@@ -5,6 +5,7 @@
  */
 import { normalizeKey } from './utils.js';
 import { unitOptionsFor, defaultUnitFor, normText, canonicalName } from './ingredients-ref.js';
+import { toBase } from './units-logic.js';
 
 /** Quantité facultative : vide -> null ; sinon un nombre strictement positif. */
 export function parseOptionalQty(raw) {
@@ -37,11 +38,13 @@ export function editUnitOptions(name, originalName, originalUnit) {
 
 /** Ce qui entre au Frigo quand on coche une ligne. `name` : nom validé par le référentiel. */
 export function resolvePurchase(item, name) {
+  // v0.7 : on achète le conditionnement entier.
+  const qty = item.pack ? item.pack.total : item.buyQty ?? 0;
   if (!item.isManual) {
-    return { key: item.key, name: item.name, unit: item.unit || null, qty: item.buyQty ?? 0 };
+    return { key: item.key, name: item.name, unit: item.unit || null, qty };
   }
   const unit = item.unit || baseUnit(name);
-  return { key: normalizeKey(name, unit), name, unit, qty: item.buyQty ?? 0 };
+  return { key: normalizeKey(name, unit), name, unit, qty };
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -61,7 +64,10 @@ export function mergeShoppingLines(derivedLines, manualRows) {
   const lines = derivedLines.map((d) => ({
     ...d, derivedKey: d.key, derivedQty: d.buyQty, manualIds: [], manualQty: null, isManual: false
   }));
-  for (const m of manualRows) {
+  for (const row of manualRows) {
+    const given = row.qty === null || row.qty === undefined || row.qty === '' ? null : Number(row.qty);
+    const converted = row.unit ? toBase(row.name, row.unit, given) : null;
+    const m = converted ? { ...row, unit: converted.unit, qty: converted.qty } : row;
     const unit = m.unit || baseUnit(m.name);
     const exact = normalizeKey(m.name, unit);
     const id = identity(m.name, unit);
@@ -80,7 +86,8 @@ export function mergeShoppingLines(derivedLines, manualRows) {
     line.buyQty = addQty(line.buyQty, qty);
     if (line.isManual && m.unit) { line.unit = m.unit; line.isAuGout = false; }
   }
-  return lines;
+  // v0.7 : les conversions produisent des décimales longues.
+  return lines.map((l) => (l.isManual && l.buyQty !== null ? { ...l, buyQty: round2(l.buyQty) } : l));
 }
 
 /** ✏️ sur une ligne mélangée : la part ajoutée à la main est conservée jusqu'au nouveau total. */

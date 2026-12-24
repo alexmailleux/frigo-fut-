@@ -1,4 +1,4 @@
-// Service worker Frigo Futé — v2
+// Service worker Frigo Futé — v3 (notifications)
 // Stratégies :
 //  - navigation (index.html)  : réseau d'abord, cache en secours (hors-ligne)
 //  - /assets/* (noms hachés)   : cache d'abord (immuables)
@@ -6,7 +6,7 @@
 // Jamais de cache pour Supabase / autres origines, ni pour une réponse non OK
 // (sinon une page 401 / SSO pourrait être mémorisée).
 // Pour forcer le renouvellement chez tout le monde : changer CACHE_NAME.
-const CACHE_NAME = "frigo-fute-v2";
+const CACHE_NAME = "frigo-fute-v3";
 const PRECACHE = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -70,6 +70,32 @@ self.addEventListener("fetch", (event) => {
     caches.match(request).then((cached) => {
       const network = fetch(request).then((res) => putIfOk(request, res)).catch(() => cached);
       return cached || network;
+    })
+  );
+});
+
+// v0.9 — notifications « liste de courses »
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data.json(); } catch (e) { /* message vide */ }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Frigo Futé", {
+      body: data.body || "La liste de courses a changé",
+      icon: "/icons/icon-192.png",
+      tag: "courses",     // la nouvelle remplace l'ancienne au lieu de s'empiler
+      renotify: true
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (!open) return self.clients.openWindow("/?tab=courses");
+      open.postMessage({ type: "open-courses" });
+      return open.focus();
     })
   );
 });

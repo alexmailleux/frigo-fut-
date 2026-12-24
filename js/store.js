@@ -33,6 +33,7 @@ const LS_KEYS = {
   sortPrefs: "repas_sort_prefs",
   customIngredients: "repas_local_custom_ingredients",
   cookedLog: "repas_local_cooked_log",
+  hiddenSuggestions: "repas_local_hidden_suggestions",
   householdSettings: "repas_local_household_settings"
 };
 
@@ -322,7 +323,28 @@ const LocalStore = {
     return list;
   },
 
-  subscribe() { /* pas de sync temps réel en local */ return () => {}; }
+  // Recettes « Ne plus proposer » (v0.8) : liste d'identifiants.
+  async getHiddenSuggestions() {
+    return lsGet(LS_KEYS.hiddenSuggestions, []);
+  },
+  async hideSuggestion(recipeId) {
+    const list = lsGet(LS_KEYS.hiddenSuggestions, []);
+    if (!list.includes(recipeId)) list.push(recipeId);
+    lsSet(LS_KEYS.hiddenSuggestions, list);
+    return list;
+  },
+  async unhideSuggestion(recipeId) {
+    const list = lsGet(LS_KEYS.hiddenSuggestions, []).filter(id => id !== recipeId);
+    lsSet(LS_KEYS.hiddenSuggestions, list);
+    return list;
+  },
+
+  subscribe() { /* pas de sync temps réel en local */ return () => {}; },
+
+  // v0.9 : les notifications demandent Supabase.
+  async savePushSubscription() {},
+  async deletePushSubscription() {},
+  async callNotify() { return { sent: 0 }; }
 };
 
 /* ---------------------------------------------------------------------- */
@@ -829,6 +851,61 @@ function makeSupaStore(client) {
       return this.getFavorites();
     },
 
+    // ---- notifications (v0.9) ----
+    async savePushSubscription(row) {
+      const { error } = await client.from("push_subscriptions")
+        .upsert({ ...row, user_id: currentUserId }, { onConflict: "endpoint" });
+      if (error) throw error;
+    },
+    async deletePushSubscription(endpoint) {
+      const { error } = await client.from("push_subscriptions").delete().eq("endpoint", endpoint);
+      if (error) throw error;
+    },
+    // fetch direct plutôt que client.functions.invoke : `keepalive` laisse l'envoi se terminer
+    // même si l'app passe en arrière-plan.
+    async callNotify(body) {
+      const { data } = await client.auth.getSession();
+      if (!data.session) throw new Error("non_connecte");
+      const cfg = window.APP_CONFIG;
+      const res = await fetch(`${cfg.supabaseUrl}/functions/v1/notify-list`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          Authorization: `Bearer ${data.session.access_token}`,
+          apikey: cfg.supabaseAnonKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || `erreur ${res.status}`);
+      return result;
+    },
+
+    // Recettes « Ne plus proposer » (v0.8), table hidden_suggestions. Table absente ou erreur de
+    // lecture : aucune (l'app fonctionne sans). L'écriture signale l'erreur à l'appelant.
+    async getHiddenSuggestions() {
+      if (!currentFamilyId) return [];
+      const { data, error } = await client.from("hidden_suggestions").select("recipe_id")
+        .eq("family_id", currentFamilyId);
+      if (error) { console.info("Recettes écartées indisponibles", error); return []; }
+      return data.map(d => d.recipe_id);
+    },
+    async hideSuggestion(recipeId) {
+      if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
+      const { error } = await client.from("hidden_suggestions")
+        .upsert({ family_id: currentFamilyId, recipe_id: recipeId }, { onConflict: "family_id,recipe_id" });
+      if (error) throw error;
+      return this.getHiddenSuggestions();
+    },
+    async unhideSuggestion(recipeId) {
+      if (!currentFamilyId) return [];
+      const { error } = await client.from("hidden_suggestions").delete()
+        .eq("family_id", currentFamilyId).eq("recipe_id", recipeId);
+      if (error) throw error;
+      return this.getHiddenSuggestions();
+    },
+
     subscribe(callback) {
       if (!currentFamilyId) return () => {};
       const channel = client.channel("family-" + currentFamilyId)
@@ -851,7 +928,11 @@ function makeSupaStore(client) {
       const settingsChannel = client.channel("family-settings-" + currentFamilyId)
         .on("postgres_changes", { event: "*", schema: "public", table: "family_settings", filter: `family_id=eq.${currentFamilyId}` }, callback)
         .subscribe();
-      return () => { client.removeChannel(channel); client.removeChannel(cookedChannel); client.removeChannel(settingsChannel); };
+      // « Ne plus proposer » (v0.8) : canal séparé, pour la même raison.
+      const hiddenChannel = client.channel("family-hidden-" + currentFamilyId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "hidden_suggestions", filter: `family_id=eq.${currentFamilyId}` }, callback)
+        .subscribe();
+      return () => [channel, cookedChannel, settingsChannel, hiddenChannel].forEach(c => client.removeChannel(c));
     }
   };
 }

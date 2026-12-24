@@ -20,6 +20,7 @@
 
 import { normalizeKey, formatQty, categorizeIngredient } from './utils.js';
 import { isBasicLine } from './recipe-lines.js';
+import { toBase, stockKey } from './units-logic.js';
 import { resolveIngredient, getIngredient, templateAcceptsType, canonicalName, unitOptionsFor, defaultUnitFor } from './ingredients-ref.js';
 
 export const MAX_IDEAS = 5;
@@ -96,8 +97,9 @@ export function ideaContributions(weekIdeas) {
     for (const it of idea.items || []) {
       const qty = Number(it.qty) || 0;
       if (qty <= 0) continue; // quantité inconnue : rien à acheter
+      const c = it.unit ? toBase(it.name, it.unit, qty) : { unit: "", qty };
       out.push({
-        key: it.key, name: it.name, unit: it.unit || "", qty,
+        key: it.unit ? stockKey(it.name, it.unit) : it.key, name: it.name, unit: c.unit, qty: c.qty,
         source: { recipeId: "idea-" + idea.id, recipeTitle: title }
       });
     }
@@ -180,14 +182,15 @@ export const ideasMethods = {
       this.showToast("Les basiques (sel, huile…) sont déjà considérés comme présents");
       return;
     }
-    const key = normalizeKey(name, unit);
+    const c = toBase(name, unit, qty);
+    const key = stockKey(name, unit);
     if (this.fridgeItems[key]) {
       this.showToast(`${name} est déjà au Frigo : coche-le dans la liste ci-dessus`);
       return;
     }
     const existing = this.templateExtras.find(e => e.key === key);
-    if (existing) existing.qty = round2(existing.qty + qty);
-    else this.templateExtras.push({ key, name, unit, qty });
+    if (existing) existing.qty = round2(existing.qty + c.qty);
+    else this.templateExtras.push({ key, name, unit: c.unit, qty: round2(c.qty) });
     this.extraName = "";
     this.extraQty = "";
   },
@@ -213,10 +216,12 @@ export const ideasMethods = {
     if (!items.length) { this.showToast("Sélectionne au moins un ingrédient"); return; }
     try {
       const before = this.aggregatedIngredients;
+      const listBefore = this.shoppingList;
       await this.store.addWeekIdea(tpl.id, items);
       await this.refreshWeekIdeas();
       // Même règle que pour une recette : ce que le Frigo ne couvre pas réapparaît.
       await this.resurfaceNeeds(before, items.map(i => i.key));
+      this.notifyAdded(listBefore);
       this.closeTemplateDetail();
       this.showToast(`${tpl.title} ajoutée à ta semaine 👍`);
     } catch (e) { this.showToast(this.friendlyError(e)); }
@@ -252,11 +257,14 @@ export const ideasMethods = {
     try {
       const touched = [];
       for (const it of idea.items || []) {
-        if (!this.fridgeItems[it.key]) continue; // rien à déduire
+        // v0.7 : une idée ajoutée avant la conversion garde l'ancienne unité.
+        const key = it.unit ? stockKey(it.name, it.unit) : it.key;
+        if (!this.fridgeItems[key]) continue; // rien à déduire
         const qty = Number(it.qty) || 0;
-        if (qty > 0) await this.store.subtractFromFridge(it.key, qty);
-        else await this.store.removeFridgeItem(it.key);
-        touched.push(it.key);
+        if (qty > 0) await this.takeFromFridge(key, it.unit ? toBase(it.name, it.unit, qty).qty : qty);
+        else await this.removeFromFridge(key);
+        await this.refreshFridge();
+        touched.push(key);
       }
       await this.refreshFridge();
       for (const key of touched) {

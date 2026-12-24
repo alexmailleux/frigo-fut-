@@ -18,3 +18,11 @@ export function toggleFolded(folded, name) {
 export function isRayonOpen(folded, name, query) {
   return Boolean(query.trim()) || !folded.includes(name);
 }
+
+/**
+ * Les titres collés s'empilent sous la barre du haut : nombre de rayons repliés placés avant celui
+ * d'indice `index`, donc de lignes déjà prises au-dessus de lui.
+ */
+export function foldedAbove(folded, rayons, index, query) {
+  return rayons.slice(0, index).filter((name) => !isRayonOpen(folded, name, query)).length;
+}

@@ -1,7 +1,7 @@
 // node scripts/test-repli.mjs
 // Rayons repliés des Courses et du Frigo : mémorisés sur l'appareil, rouverts pendant une recherche.
 import assert from 'node:assert/strict';
-import { cleanFoldPrefs, toggleFolded, isRayonOpen } from '../js/repli-logic.js';
+import { cleanFoldPrefs, toggleFolded, isRayonOpen, foldedAbove } from '../js/repli-logic.js';
 
 // Première fois (rien de mémorisé) : tout est ouvert, dans les deux onglets
 assert.deepEqual(cleanFoldPrefs(null), { courses: [], frigo: [] });
@@ -25,5 +25,13 @@ assert.equal(isRayonOpen([], 'Autres', ''), true);
 assert.equal(isRayonOpen(['Autres'], 'Autres', ''), false);
 assert.equal(isRayonOpen(['Autres'], 'Autres', '   '), false);
 assert.equal(isRayonOpen(['Autres'], 'Autres', 'riz'), true);
+
+// Titres empilés en haut : chacun se place sous les rayons repliés qui le précèdent
+const rayons = ['Épicerie', 'Fruits', 'Laitiers', 'Viandes'];
+const places = (folded, query) => rayons.map((_, i) => foldedAbove(folded, rayons, i, query));
+assert.deepEqual(places([], ''), [0, 0, 0, 0]);                       // rien de replié : un seul titre en haut
+assert.deepEqual(places(['Épicerie', 'Laitiers'], ''), [0, 1, 1, 2]); // chaque repli ajoute une ligne en dessous
+assert.deepEqual(places(['Disparu'], ''), [0, 0, 0, 0]);              // un rayon mémorisé mais absent ne compte pas
+assert.deepEqual(places(['Épicerie'], 'riz'), [0, 0, 0, 0]);          // recherche : tout est ouvert
 
 console.log('OK — rayons repliés');

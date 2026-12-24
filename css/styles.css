@@ -568,13 +568,19 @@ label.field-label {
 }
 .list-group-title.clickable:first-child { margin-top: 0; }
 .list-group-title .chevron { font-size: 11px; color: var(--text-faint); }
-/* Titre du rayon collé sous la barre du haut tant que le rayon est à l'écran */
-.rayon { scroll-margin-top: calc(var(--header-height) + 6px); }
+/* Titres de rayon collés sous la barre du haut. .rayon n'a pas de boîte à lui (contents) : chaque
+   titre reste donc collé jusqu'au bas de la liste, et les rayons repliés s'empilent. */
+.rayon { display: contents; }
+/* Le replacement au repli/dépli est fait par toggleRayon : sans ceci, le navigateur le corrige en double. */
+section:has(> .rayon) { overflow-anchor: none; }
 .rayon > .list-group-title.clickable {
   position: sticky;
-  top: calc(var(--header-height) + 6px);
+  top: calc(var(--header-height) + 8px + var(--replies-au-dessus, 0) * 46px);
   z-index: 5;
-  box-shadow: 0 0 0 6px var(--bg);
+  height: 38px; /* 38 + 8 d'écart = le pas de 46px ci-dessus */
+  margin: 0 0 8px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 8px var(--bg);
 }
 
 .list-item {

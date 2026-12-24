@@ -13,7 +13,7 @@ import {
 } from './utils.js';
 import Fuse from 'fuse.js';
 import { createStore, loadSortPrefs, saveSortPrefs, loadFoldPrefs, saveFoldPrefs } from './store.js';
-import { cleanFoldPrefs, toggleFolded, isRayonOpen } from './repli-logic.js';
+import { cleanFoldPrefs, toggleFolded, isRayonOpen, foldedAbove } from './repli-logic.js';
 import { sortRecipes, sortGroups, cleanSortPrefs } from './tri-logic.js';
 import { rayonOf, suggestIngredients, canonicalName, unitOptionsFor, defaultUnitFor, isNewIngredient, recipeHasIngredient, normText, resolveIngredient, isKnownRecipeName, registerCustomIngredients, RAYONS, GENERIC_UNITS } from './ingredients-ref.js';
 import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextServings, harmonizeServings, BASE_MIN, BASE_MAX, cleanDefaultServings, initialServings, HOUSEHOLD_SERVINGS_MAX } from './recipe-lines.js';
@@ -851,15 +851,21 @@ const app = Vue.createApp({
     rayonOpen(tab, name) {
       return isRayonOpen(this.foldedRayons[tab], name, tab === "courses" ? this.coursesQuery : this.fridgeQuery);
     },
+    rayonsRepliesAvant(tab, groups, index) {
+      const query = tab === "courses" ? this.coursesQuery : this.fridgeQuery;
+      return foldedAbove(this.foldedRayons[tab], groups.map(g => g.name), index, query);
+    },
     toggleRayon(tab, name, event) {
       const query = tab === "courses" ? this.coursesQuery : this.fridgeQuery;
       if (query.trim()) return; // pendant une recherche, les rayons restent ouverts
-      const section = event.currentTarget.parentElement;
+      const title = event.currentTarget;
+      const repere = title.previousElementSibling; // place du titre dans la liste, même quand il est collé
       this.foldedRayons[tab] = toggleFolded(this.foldedRayons[tab], name);
       saveFoldPrefs(this.foldedRayons);
-      // Replié depuis son titre collé en haut : on revient sur ce rayon, sinon la liste saute plus loin.
+      // Touché alors qu'il était collé en haut : on revient à sa place, sinon le rayon reste hors de vue.
       this.$nextTick(() => {
-        if (section.getBoundingClientRect().top < parseFloat(getComputedStyle(section).scrollMarginTop)) section.scrollIntoView();
+        const ecart = repere.getBoundingClientRect().top - parseFloat(getComputedStyle(title).top);
+        if (ecart < 0) window.scrollBy(0, ecart);
       });
     },
     // ---- édition de quantité (liste de courses ET restes, même mécanisme) ----

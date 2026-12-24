@@ -428,8 +428,9 @@
         <p v-for="name in coursesBasics" :key="name" class="search-note">{{ name }} : <button class="link-btn" @click="activeTab='indispensables'">voir les Indispensables</button></p>
         <p v-if="coursesQuery.trim() && !coursesShown.length && !coursesBasics.length" class="search-note">Aucun résultat pour « {{ coursesQuery }} ».</p>
 
-        <div v-for="group in coursesShown" :key="group.name" class="rayon">
-          <div class="list-group-title clickable" @click="toggleRayon('courses', group.name, $event)">
+        <div v-for="(group, i) in coursesShown" :key="group.name" class="rayon">
+          <div class="rayon-repere"></div>
+          <div class="list-group-title clickable" :style="{'--replies-au-dessus': rayonsRepliesAvant('courses', coursesShown, i)}" @click="toggleRayon('courses', group.name, $event)">
             <span>{{ group.name }} ({{ group.items.length }})</span>
             <span class="chevron">{{ rayonOpen('courses', group.name) ? '▾' : '▸' }}</span>
           </div>
@@ -501,8 +502,9 @@
         <p v-for="name in fridgeBasics" :key="name" class="search-note">{{ name }} : <button class="link-btn" @click="activeTab='indispensables'">voir les Indispensables</button></p>
         <p v-if="fridgeQuery.trim() && !fridgeShown.length && !fridgeBasics.length" class="search-note">Aucun résultat pour « {{ fridgeQuery }} ».</p>
 
-        <div v-for="group in fridgeShown" :key="group.name" class="rayon">
-          <div class="list-group-title clickable" @click="toggleRayon('frigo', group.name, $event)">
+        <div v-for="(group, i) in fridgeShown" :key="group.name" class="rayon">
+          <div class="rayon-repere"></div>
+          <div class="list-group-title clickable" :style="{'--replies-au-dessus': rayonsRepliesAvant('frigo', fridgeShown, i)}" @click="toggleRayon('frigo', group.name, $event)">
             <span>{{ group.name }} ({{ group.items.length }})</span>
             <span class="chevron">{{ rayonOpen('frigo', group.name) ? '▾' : '▸' }}</span>
           </div>
@@ -522,16 +524,16 @@
 
         <div class="list-bottom-spacer two-rows"></div>
 
-        <div class="add-item-bar" style="flex-wrap:wrap;">
-          <div style="flex:2;min-width:120px;position:relative;">
+        <div class="add-item-bar two-rows">
+          <div class="add-name">
             <input class="input" :value="newFridgeItemName" @input="newFridgeItemName=$event.target.value; fridgeNameFocused=true; onFridgeNameInput()" @focus="fridgeNameFocused=true" @blur="fridgeNameFocused=false" @keyup.enter="addFridgeItemManual" placeholder="Nom (ex: yaourts)" autocomplete="off" />
             <div v-if="fridgeNameFocused && refSuggestions(newFridgeItemName).length" class="dropdown-panel dropdown-up" style="z-index:40;">
               <div v-for="s in refSuggestions(newFridgeItemName)" :key="s" class="dropdown-option" @mousedown.prevent="pickFridgeName(s)">🔎 {{ s }}</div>
             </div>
             <div v-if="refIsNew(newFridgeItemName)" class="new-ing-hint">✨ nouvel ingrédient</div>
           </div>
-          <input class="input" type="number" min="0" v-model="newFridgeItemQty" @keyup.enter="addFridgeItemManual" placeholder="Qté" style="flex:1;min-width:70px;" />
-          <select class="input" v-model="newFridgeItemUnit" style="flex:1;min-width:70px;">
+          <input class="input add-qty" type="number" min="0" v-model="newFridgeItemQty" @keyup.enter="addFridgeItemManual" placeholder="Qté" />
+          <select class="input add-unit" v-model="newFridgeItemUnit" aria-label="Unité">
             <option v-for="u in refUnits(newFridgeItemName, newFridgeItemUnit)" :key="u" :value="u">{{ u }}</option>
           </select>
           <button class="btn btn-secondary" @click="addFridgeItemManual">+</button>

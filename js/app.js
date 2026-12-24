@@ -168,6 +168,7 @@ const app = Vue.createApp({
       // notifications (v0.9)
       pushStatus: "unsupported", // 'unsupported' | 'denied' | 'off' | 'on'
       pushBusy: false,
+      isBrave: !!navigator.brave, // Brave demande un réglage de plus pour recevoir les notifications
 
       toastMessage: "",
       _toastTimer: null,
@@ -1147,7 +1148,9 @@ const app = Vue.createApp({
         if (await enablePush(this.store)) this.showToast("Notifications activées 🔔");
       } catch (e) {
         console.info("Activation impossible", e);
-        this.showToast("Impossible d'activer les notifications sur ce téléphone");
+        this.showToast(this.isBrave
+          ? "Brave bloque les notifications : voir la consigne sous le bouton"
+          : "Impossible d'activer les notifications sur ce téléphone");
       }
       this.pushStatus = await pushState();
       this.pushBusy = false;

@@ -144,7 +144,7 @@ a { color: inherit; }
 .app-main {
   flex: 1;
   padding: 16px 16px calc(var(--tab-bar-height) + 24px) 16px;
-  overflow-y: auto;
+  /* pas d'overflow ici : la page entière défile, et les titres de rayon peuvent rester collés */
 }
 
 .tab-bar {
@@ -560,6 +560,14 @@ label.field-label {
 }
 .list-group-title.clickable:first-child { margin-top: 0; }
 .list-group-title .chevron { font-size: 11px; color: var(--text-faint); }
+/* Titre du rayon collé sous la barre du haut tant que le rayon est à l'écran */
+.rayon { scroll-margin-top: calc(var(--header-height) + 6px); }
+.rayon > .list-group-title.clickable {
+  position: sticky;
+  top: calc(var(--header-height) + 6px);
+  z-index: 5;
+  box-shadow: 0 0 0 6px var(--bg);
+}
 
 .list-item {
   display: flex;
@@ -717,8 +725,11 @@ label.field-label {
   font-size: 12px; font-weight: 700; color: var(--text-light); margin-top: 2px;
 }
 
-/* Dropdowns (protéine principale / tags) */
-.dropdown-wrap { position: relative; z-index: 36; margin-bottom: 10px; }
+/* Dropdowns (protéine principale / tags)
+   Empilement : tout ce qui défile reste sous les barres (.app-header 20, .add-item-bar 25, .tab-bar 30).
+   Entre eux : menu fermé 10 < recherche 12 < voile 14 < menu ouvert 15. */
+.dropdown-wrap { position: relative; z-index: 10; margin-bottom: 10px; }
+.dropdown-wrap.is-open { z-index: 15; }
 .dropdown-btn {
   width: 100%; display: flex; align-items: center; justify-content: space-between;
   text-align: left; padding: 11px 14px; border-radius: var(--radius-sm);
@@ -738,7 +749,7 @@ label.field-label {
 }
 .dropdown-option:hover { background: var(--surface-alt); }
 .dropdown-option input { width: 16px; height: 16px; accent-color: var(--coral); flex-shrink: 0; }
-.dropdown-scrim { position: fixed; inset: 0; z-index: 30; background: transparent; }
+.dropdown-scrim { position: fixed; inset: 0; z-index: 14; background: transparent; }
 
 /* Barre d'actions filtres/tri (mobile-first) */
 .filter-actions-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -930,7 +941,7 @@ label.field-label {
 .new-ing-hint { font-size: 11px; color: var(--text-light, #888); margin: 3px 2px 0; }
 
 /* v0.5.2 : barre de recherche double + filtres compacts */
-.search-row { display: flex; gap: 8px; align-items: flex-start; position: relative; z-index: 70; }
+.search-row { display: flex; gap: 8px; align-items: flex-start; position: relative; z-index: 12; }
 .search-cell { flex: 1; min-width: 0; margin-bottom: 0; z-index: auto; }
 .search-cell .input { width: 100%; }
 .search-cell .dropdown-panel { z-index: 80; }

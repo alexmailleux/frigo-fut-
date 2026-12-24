@@ -153,7 +153,7 @@
             ⚙️ Filtres <span v-if="filtersButtonCount" class="count-badge">{{ filtersButtonCount }}</span>
             <span class="caret">{{ filtersOpen ? '▴' : '▾' }}</span>
           </button>
-          <div class="dropdown-wrap" style="flex:1;" :style="{zIndex: openDropdown==='sort' ? 60 : 36}">
+          <div class="dropdown-wrap" style="flex:1;" :class="{'is-open': openDropdown==='sort'}">
             <button class="filter-toggle-btn sort-btn" style="width:100%;" @click="toggleDropdown('sort')">
               ⇅ {{ ({name:'Nom', duration:'Durée', difficulty:'Difficulté', popularity:'Popularité', lastCooked:'Dernière cuisson', season:'De saison'}[sortBy] || 'Par défaut') }}
               <span class="caret">▾</span>
@@ -182,7 +182,7 @@
 
         <div v-if="filtersOpen" class="filters-block mt-16">
         <div class="filter-grid-2x2">
-          <div class="dropdown-wrap" :style="{zIndex: openDropdown==='protein' ? 60 : 36}">
+          <div class="dropdown-wrap" :class="{'is-open': openDropdown==='protein'}">
             <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('protein')">
               🥩 Protéine <span v-if="selectedProteins.length" class="count-badge">{{ selectedProteins.length }}</span>
               <span class="caret">▾</span>
@@ -198,7 +198,7 @@
             </div>
           </div>
 
-          <div class="dropdown-wrap" :style="{zIndex: openDropdown==='origin' ? 60 : 36}">
+          <div class="dropdown-wrap" :class="{'is-open': openDropdown==='origin'}">
             <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('origin')">
               🌍 Origine <span v-if="selectedOrigins.length" class="count-badge">{{ selectedOrigins.length }}</span>
               <span class="caret">▾</span>
@@ -214,7 +214,7 @@
             </div>
           </div>
 
-          <div class="dropdown-wrap" :style="{zIndex: openDropdown==='mealtype' ? 60 : 36}">
+          <div class="dropdown-wrap" :class="{'is-open': openDropdown==='mealtype'}">
             <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('mealtype')">
               🍽️ Type de repas <span v-if="selectedMealTypes.length" class="count-badge">{{ selectedMealTypes.length }}</span>
               <span class="caret">▾</span>
@@ -230,7 +230,7 @@
             </div>
           </div>
 
-          <div class="dropdown-wrap" :style="{zIndex: openDropdown==='tags' ? 60 : 36}">
+          <div class="dropdown-wrap" :class="{'is-open': openDropdown==='tags'}">
             <button class="filter-toggle-btn" style="width:100%;" @click="toggleDropdown('tags')">
               🏷️ Tags <span v-if="selectedTags.length" class="count-badge">{{ selectedTags.length }}</span>
               <span class="caret">▾</span>
@@ -428,12 +428,12 @@
         <p v-for="name in coursesBasics" :key="name" class="search-note">{{ name }} : <button class="link-btn" @click="activeTab='indispensables'">voir les Indispensables</button></p>
         <p v-if="coursesQuery.trim() && !coursesShown.length && !coursesBasics.length" class="search-note">Aucun résultat pour « {{ coursesQuery }} ».</p>
 
-        <div v-for="group in coursesShown" :key="group.name">
-          <div class="list-group-title clickable" @click="toggleCategory(group.name)">
+        <div v-for="group in coursesShown" :key="group.name" class="rayon">
+          <div class="list-group-title clickable" @click="toggleRayon('courses', group.name, $event)">
             <span>{{ group.name }} ({{ group.items.length }})</span>
-            <span class="chevron">{{ !coursesQuery.trim() && collapsedCategories.includes(group.name) ? '▸' : '▾' }}</span>
+            <span class="chevron">{{ rayonOpen('courses', group.name) ? '▾' : '▸' }}</span>
           </div>
-          <ul v-show="coursesQuery.trim() || !collapsedCategories.includes(group.name)">
+          <ul v-show="rayonOpen('courses', group.name)">
             <li v-for="item in group.items" :key="item.key" class="list-item" :class="{'manual-item': item.isManual}">
               <div class="check-circle" @click="moveToFridge(item)" title="Marquer comme acheté → direction le Frigo">✓</div>
               <div class="item-body">
@@ -501,11 +501,12 @@
         <p v-for="name in fridgeBasics" :key="name" class="search-note">{{ name }} : <button class="link-btn" @click="activeTab='indispensables'">voir les Indispensables</button></p>
         <p v-if="fridgeQuery.trim() && !fridgeShown.length && !fridgeBasics.length" class="search-note">Aucun résultat pour « {{ fridgeQuery }} ».</p>
 
-        <div v-for="group in fridgeShown" :key="group.name">
-          <div class="list-group-title">
+        <div v-for="group in fridgeShown" :key="group.name" class="rayon">
+          <div class="list-group-title clickable" @click="toggleRayon('frigo', group.name, $event)">
             <span>{{ group.name }} ({{ group.items.length }})</span>
+            <span class="chevron">{{ rayonOpen('frigo', group.name) ? '▾' : '▸' }}</span>
           </div>
-          <ul>
+          <ul v-show="rayonOpen('frigo', group.name)">
             <li v-for="item in group.items" :key="item.key" class="list-item">
               <div class="item-body">
                 <div class="item-name">{{ item.name }}</div>

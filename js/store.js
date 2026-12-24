@@ -31,6 +31,7 @@ const LS_KEYS = {
   favorites: "repas_local_favorites",
   weekIdeas: "repas_local_week_ideas",
   sortPrefs: "repas_sort_prefs",
+  foldPrefs: "repas_fold_prefs",
   customIngredients: "repas_local_custom_ingredients",
   cookedLog: "repas_local_cooked_log",
   hiddenSuggestions: "repas_local_hidden_suggestions",
@@ -58,6 +59,12 @@ function loadSortPrefs() {
 function saveSortPrefs(prefs) {
   // Stockage plein ou refusé : le tri fonctionne quand même, il n'est juste pas mémorisé.
   try { lsSet(LS_KEYS.sortPrefs, prefs); } catch (e) { console.info("Tri non mémorisé", e); }
+}
+function loadFoldPrefs() {
+  return lsGet(LS_KEYS.foldPrefs, null);
+}
+function saveFoldPrefs(prefs) {
+  try { lsSet(LS_KEYS.foldPrefs, prefs); } catch (e) { console.info("Rayons repliés non mémorisés", e); }
 }
 
 /* ---------------------------------------------------------------------- */
@@ -948,4 +955,4 @@ function createStore() {
   return LocalStore;
 }
 
-export { createStore, loadSortPrefs, saveSortPrefs };
+export { createStore, loadSortPrefs, saveSortPrefs, loadFoldPrefs, saveFoldPrefs };

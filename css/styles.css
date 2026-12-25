@@ -1029,3 +1029,25 @@ section:has(> .rayon) { overflow-anchor: none; }
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
   font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--border);
 }
+
+/* v0.10 : « Cuisiné ? », « Toujours là ? » et « à vérifier » */
+.ask-card {
+  background: var(--yellow-light);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.ask-title { font-family: var(--font-heading); font-weight: 700; font-size: 15px; }
+.ask-note { font-family: var(--font-body); font-weight: 600; font-size: 12px; color: var(--text-light); }
+.ask-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ask-actions .btn { flex: 1; }
+.check-row { background: var(--surface); border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 8px; }
+.check-line { display: flex; align-items: center; gap: 8px; }
+.check-text { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.check-row .ask-actions .btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.check-line .item-name { font-weight: 700; font-size: 14px; }
+.check-line .item-qty { font-size: 12px; color: var(--text-light); font-weight: 700; }
+.stale-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; margin-top: 2px; }
+.stale-line .link-btn { font-size: 12px; padding: 2px; }
+.frozen-check { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; margin: 4px 0 14px; }

@@ -61,6 +61,12 @@ export function mergeFridge(raw) {
       out[key].qty += item.qty;
       out[key].rawKeys.push(rawKey);
     } else out[key] = { ...item, rawKeys: [rawKey] };
+    // v0.10 : la date du dernier achat ou de la dernière confirmation ; « congelé » seulement si tout l'est.
+    if (row.seenAt !== undefined) {
+      const view = out[key];
+      if (!view.seenAt || row.seenAt > view.seenAt) view.seenAt = row.seenAt;
+      view.frozen = view.frozen === false ? false : !!row.frozen;
+    }
   }
   for (const item of Object.values(out)) item.qty = round2(item.qty);
   return out;

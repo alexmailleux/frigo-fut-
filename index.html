@@ -352,6 +352,15 @@
           <span class="count">{{ weekCount }} recette{{ weekCount>1?'s':'' }}</span>
         </div>
 
+        <!-- v0.10 : plats déduits tout seuls après 7 jours -->
+        <div v-for="c in autoCooked" :key="c.id" class="ask-card">
+          <div class="ask-title">🍳 Cuisiné ? {{ c.title }}</div>
+          <div class="ask-actions">
+            <button class="btn btn-primary btn-sm" @click="confirmAutoCooked(c.id)">Oui</button>
+            <button class="btn btn-outline btn-sm" @click="rejectAutoCooked(c.id)">Non</button>
+          </div>
+        </div>
+
         <div v-if="weekCount===0" class="empty-state">
           <span class="emoji">🗓️</span>
           <h3>Aucune recette prévue</h3>
@@ -365,6 +374,7 @@
             <div class="item-body">
               <div class="item-name">{{ recipeById(sel.recipeId)?.title }}</div>
               <div class="item-qty">{{ sel.servings }} portion{{ sel.servings>1?'s':'' }}{{ swapSummary(sel) }}</div>
+              <div v-if="autoCookLabel(sel.addedAt)" class="item-source">{{ autoCookLabel(sel.addedAt) }}</div>
             </div>
             <button class="btn btn-secondary btn-sm" @click.stop="markRecipeCooked(sel.recipeId)" title="Déduire les ingrédients du Frigo et retirer de la semaine">🍳 Cuisiné</button>
             <button class="remove-x" @click.stop="quickRemoveFromWeek(sel.recipeId)">✕</button>
@@ -374,6 +384,7 @@
             <div class="item-body">
               <div class="item-name">{{ ideaTitle(idea) }}</div>
               <div class="item-qty">{{ ideaSummary(idea) }}</div>
+              <div v-if="autoCookLabel(idea.addedAt)" class="item-source">{{ autoCookLabel(idea.addedAt) }}</div>
             </div>
             <button class="btn btn-secondary btn-sm" @click.stop="markIdeaCooked(idea.id)" title="Déduire les ingrédients du Frigo et retirer de la semaine">🍳 Cuisiné</button>
             <button class="remove-x" @click.stop="quickRemoveIdea(idea.id)">✕</button>
@@ -408,6 +419,26 @@
           <div style="display:flex;align-items:center;gap:10px;">
             <span class="count">{{ shoppingList.length }} article{{ shoppingList.length>1?'s':'' }}</span>
             <button class="btn btn-secondary btn-sm" @click="shareShoppingList" title="Partager la liste">📤 Partager</button>
+          </div>
+        </div>
+
+        <!-- v0.10 : vérification avant les courses -->
+        <div v-if="checkItems.length" class="ask-card check-card">
+          <div class="ask-title">Toujours là ? <span class="ask-note">(pas sur ta liste, ou en partie)</span></div>
+          <div v-for="c in checkItems" :key="c.key" class="check-row">
+            <div class="check-line">
+              <div class="check-text">
+                <span class="item-name">{{ c.frozen ? '❄️ ' : '' }}{{ c.name }}</span>
+                <span class="item-qty">{{ c.unit ? formatQty(c.qty, c.unit) : c.qty }}</span>
+                <span v-if="c.stale" class="tag tag-yellow">à vérifier · {{ c.age }} j</span>
+              </div>
+              <button class="edit-item-btn" @click="openCheckEdit(c.key)" title="Modifier la quantité" aria-label="Modifier la quantité">✏️</button>
+            </div>
+            <div class="ask-actions">
+              <button class="btn btn-primary btn-sm" @click="confirmStillThere(c.key)">Oui</button>
+              <button class="btn btn-outline btn-sm" @click="markGone(c.key)">Non</button>
+              <button class="btn btn-secondary btn-sm" @click="markFrozen(c.key)">❄️ Congelé</button>
+            </div>
           </div>
         </div>
 
@@ -482,7 +513,7 @@
           <span class="count">{{ fridgeItemsList.length }}</span>
         </div>
         <p class="text-light" style="font-size:13px;margin-bottom:16px;">
-          Le stock réel de ce qu'il te reste. Ça se remplit automatiquement quand tu coches un article acheté dans les Courses, et ça se vide quand tu marques une recette "🍳 Cuisiné" dans Ma semaine.
+          Le stock réel de ce qu'il te reste. Ça se remplit automatiquement quand tu coches un article acheté dans les Courses, et ça se vide quand tu marques une recette "🍳 Cuisiné" dans Ma semaine, ou tout seul après 7 jours.
         </p>
 
         <div v-if="fridgeItemsList.length===0" class="empty-state">
@@ -513,6 +544,12 @@
               <div class="item-body">
                 <div class="item-name">{{ item.name }}</div>
                 <div class="item-qty">{{ item.unit ? formatQty(item.qty, item.unit) : item.qty }}</div>
+                <div v-if="freshnessOf(item).frozen" class="item-source">❄️ congelé</div>
+                <div v-if="freshnessOf(item).stale" class="stale-line">
+                  <span class="tag tag-yellow">à vérifier · {{ freshnessOf(item).age }} j</span>
+                  <button class="link-btn" @click="confirmStillThere(item.key)">Toujours là</button>
+                  <button v-if="!freshnessOf(item).frozen" class="link-btn" @click="markFrozen(item.key)">❄️ Congelé</button>
+                </div>
               </div>
               <button class="edit-item-btn" @click="openRebuy(item)" title="Racheter (l'article reste au Frigo)" aria-label="Racheter">🛒</button>
               <button class="edit-item-btn return-btn" @click="returnToShoppingList(item)" title="Remettre dans la liste de courses" aria-label="Remettre dans la liste de courses">↩</button>
@@ -1309,6 +1346,7 @@
               </select>
             </div>
           </div>
+          <label class="frozen-check"><input type="checkbox" v-model="fridgeEditForm.frozen" /> ❄️ Congelé</label>
           <div class="confirm-actions">
             <button class="btn btn-outline" @click="cancelFridgeEdit">Annuler</button>
             <button class="btn btn-primary" @click="confirmFridgeEdit">Enregistrer</button>

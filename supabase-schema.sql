@@ -83,6 +83,9 @@ create table if not exists fridge_items (
   created_at timestamptz default now(),
   unique(family_id, item_key)
 );
+-- v0.10 (supabase/v11-frigo-auto.sql) : dernier achat ou confirmation, produit congelé.
+alter table fridge_items add column if not exists seen_at timestamptz not null default now();
+alter table fridge_items add column if not exists frozen boolean not null default false;
 
 -- ----------------------------------------------------------------------------
 -- Recettes personnelles (écrites à la main ou importées depuis une URL)
@@ -302,6 +305,8 @@ create table if not exists cooked_log (
   ref_id text not null,
   cooked_at timestamptz not null default now()
 );
+-- v0.10 : de quoi annuler une déduction automatique (vide dès qu'on a répondu à « Cuisiné ? »).
+alter table cooked_log add column if not exists auto_undo jsonb;
 create index if not exists cooked_log_family_idx on cooked_log (family_id);
 alter table cooked_log replica identity full;
 alter table cooked_log enable row level security;

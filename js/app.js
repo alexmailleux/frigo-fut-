@@ -21,6 +21,7 @@ import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUni
 import { searchGroups, missingBasics } from './search-logic.js';
 import { swapLines, applySwaps, setSwap, clearSwap, swapDefaults, countSwaps } from './swap-logic.js';
 import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
+import { freshness, checkBeforeShopping, daysBeforeAutoCook, isDue, autoCookCutoff, recipeUsage, ideaUsage, deductionPlan } from './frigo-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
 import { seasonInfo, rankSuggestions, fillSlots } from './suggest-logic.js';
 import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
@@ -470,6 +471,18 @@ const app = Vue.createApp({
           return { ...i, buyQty, isOverridden: false };
         })
         .filter(Boolean);
+    },
+    // v0.10 : ce que la liste ne demande pas parce que ce serait déjà au Frigo.
+    checkItems() {
+      void this.customIngredients;
+      return checkBeforeShopping(this.aggregatedIngredients, this.fridgeItems, this.quantityOverrides);
+    },
+    // v0.10 : plats déduits tout seuls, tant que personne n'a répondu à « Cuisiné ? ».
+    autoCooked() {
+      return this.cookedLog.filter(e => e.autoUndo).map(e => {
+        if (e.kind === "idea") return { id: e.id, title: this.ideaTitle({ templateId: e.refId }) };
+        return { id: e.id, title: this.recipeById(e.refId)?.title || "une recette" };
+      });
     },
     shoppingList() {
       const removed = new Set(this.overrides.removed);
@@ -927,7 +940,7 @@ const app = Vue.createApp({
     // ---- édition d'un article du Frigo (nom / unité / quantité) ----
     openFridgeEdit(item) {
       this.fridgeEditItem = item;
-      this.fridgeEditForm = { name: item.name, qty: item.qty ?? "", unit: item.unit || baseUnit(item.name) };
+      this.fridgeEditForm = { name: item.name, qty: item.qty ?? "", unit: item.unit || baseUnit(item.name), frozen: !!item.frozen };
       this.editNameFocused = false;
     },
     cancelFridgeEdit() { this.fridgeEditItem = null; },
@@ -941,7 +954,7 @@ const app = Vue.createApp({
         const savedKey = normalizeKey(checked.name, checked.unit);
         const rawKeys = this.fridgeItems[item.key]?.rawKeys || [item.key];
         const target = rawKeys.includes(savedKey) ? savedKey : rawKeys[0];
-        await this.store.updateFridgeItem(target, checked.name, checked.unit, qty);
+        await this.store.updateFridgeItem(target, checked.name, checked.unit, qty, !!this.fridgeEditForm.frozen);
         for (const k of rawKeys) if (k !== target && k !== savedKey) await this.store.removeFridgeItem(k);
         // L'ancienne clé disparaît, ou le stock tombe à zéro : l'article redevient éligible aux courses.
         const newKey = stockKey(checked.name, checked.unit);
@@ -1298,12 +1311,17 @@ const app = Vue.createApp({
     async onTabVisible() {
       if (document.visibilityState !== "visible" || !this.booted) return;
       if (await this.recheckLibrary() && this.session) await this.refreshAll();
+      // Une app restée ouverte plusieurs jours : des plats ont pu arriver à échéance.
+      if (this.session || this.storeMode === "local") await this.runAutoCook();
     },
     async retryLibrary() {
       this.libraryStatus = "loading";
       await this.loadLibrary();
       if (this.libraryStatus === "unavailable") { this.showToast("Toujours pas de connexion"); return; }
-      if (this.storeMode === "local" || this.session) await this.refreshAll();
+      if (this.storeMode === "local" || this.session) {
+        await this.refreshAll();
+        await this.runAutoCook();
+      }
     },
     async refreshRecipeOverrides() { this.recipeOverrides = await this.store.getRecipeOverrides(); },
     async refreshQuantityOverrides() { this.quantityOverrides = await this.store.getQuantityOverrides(); },
@@ -1357,6 +1375,7 @@ const app = Vue.createApp({
       await this.refreshFamily();
       await this.refreshAll();
       this.subscribeRealtime();
+      await this.runAutoCook();
       await this.startPush();
     },
     async handleSignOut() {
@@ -1791,14 +1810,7 @@ const app = Vue.createApp({
       const recipe = applySwaps(this.recipeById(id), sel?.swaps);
       if (!recipe || !sel) return;
       try {
-        const used = new Map(); // un même ingrédient peut figurer sur deux lignes
-        for (const ing of recipe.ingredients) {
-          if (isBasicLine(ing.label, ing.unit)) continue;
-          const qty = scaledQty(ing, sel.servings, recipe.baseServings);
-          if (!qty) continue;
-          const key = stockKey(ing.name, ing.unit);
-          used.set(key, (used.get(key) || 0) + toBase(ing.name, ing.unit, qty).qty);
-        }
+        const used = recipeUsage(recipe, sel.servings);
         const touchedKeys = [...used.keys()];
         for (const [key, qty] of used) await this.takeFromFridge(key, qty);
         await this.refreshFridge();
@@ -1812,6 +1824,112 @@ const app = Vue.createApp({
         this.showToast(counted ? `${recipe.title} cuisinée 🍳` : `${recipe.title} cuisinée 🍳 (non comptée dans les statistiques)`);
       } catch (e) { this.showToast(this.friendlyError(e)); }
     },
+    // ------------------------------------------------ v0.10 : « Cuisiné ? » après 7 jours
+    autoCookLabel(addedAt) {
+      const left = daysBeforeAutoCook(addedAt);
+      if (left === 1) return "déduit tout seul demain";
+      return left === 2 ? "déduit tout seul dans 2 jours" : "";
+    },
+    // À l'ouverture de l'app et au retour sur l'onglet.
+    async runAutoCook() {
+      await this.runOnce("auto-cook", async () => {
+        const before = autoCookCutoff();
+        const dueRecipes = this.weekSelections.filter(s => isDue(s.addedAt));
+        const dueIdeas = this.weekIdeas.filter(i => isDue(i.addedAt));
+        if (!dueRecipes.length && !dueIdeas.length) return;
+        let done = 0;
+        try {
+          for (const s of dueRecipes) {
+            const sel = await this.store.claimWeekSelection(s.recipeId, before);
+            if (!sel) continue;
+            await this.deductAutomatically("recipe", sel.recipeId,
+              () => recipeUsage(applySwaps(this.recipeById(sel.recipeId), sel.swaps), sel.servings),
+              { selection: sel }, () => this.store.restoreWeekSelection(sel));
+            done++;
+          }
+          for (const i of dueIdeas) {
+            const idea = await this.store.claimWeekIdea(i.id, before);
+            if (!idea) continue;
+            await this.deductAutomatically("idea", idea.templateId, () => ideaUsage(idea.items),
+              { idea }, () => this.store.addWeekIdea(idea.templateId, idea.items));
+            done++;
+          }
+        } catch (e) { console.info("Déduction automatique interrompue", e); }
+        await this.refreshAfterAutoCook();
+        if (done) this.showToast(done > 1 ? `${done} plats déduits : réponds dans Ma semaine` : "1 plat déduit : réponds dans Ma semaine");
+      });
+    },
+    // On note d'abord de quoi annuler, puis on retire du Frigo. Si la note échoue, le plat revient.
+    async deductAutomatically(kind, refId, makeUsage, origin, putBack) {
+      let plan, gone;
+      try {
+        await this.refreshFridge();
+        await this.refreshOverrides();
+        const usage = makeUsage();
+        plan = deductionPlan(usage, this.fridgeItems, this.fridgeRaw);
+        gone = [...usage.keys()].filter(key => {
+          const entry = this.fridgeItems[key];
+          return !entry || entry.rawKeys.every(k => plan.some(p => p.key === k && p.remove));
+        });
+        const unhidden = gone.filter(key => this.overrides.removed.includes(key));
+        await this.store.addCookedEntry(kind, refId, { ...origin, fridge: plan, unhidden });
+      } catch (e) {
+        await putBack();
+        throw e;
+      }
+      for (const p of plan) {
+        if (p.remove) await this.store.removeFridgeItem(p.key);
+        else await this.store.subtractFromFridge(p.key, p.qty);
+      }
+      for (const key of gone) await this.store.removeRemovedOverride(key);
+    },
+    async refreshAfterAutoCook() {
+      await Promise.all([this.refreshWeekSelections(), this.refreshWeekIdeas(), this.refreshFridge(),
+        this.refreshOverrides(), this.refreshCookedLog()]);
+    },
+    // « Oui » : on garde la déduction, il n'y a plus rien à annuler.
+    async confirmAutoCooked(id) {
+      try { this.cookedLog = await this.store.confirmAutoCooked(id); }
+      catch (e) { this.showToast(this.friendlyError(e)); }
+    },
+    // « Non » : le Frigo et la semaine reviennent comme avant, avec un compteur neuf.
+    async rejectAutoCooked(id) {
+      await this.runOnce("auto:" + id, async () => {
+        try {
+          const entry = await this.store.takeAutoCooked(id);
+          if (entry) {
+            const { selection, idea, fridge, unhidden } = entry.autoUndo;
+            for (const row of fridge || []) await this.store.restoreFridge(row);
+            for (const key of unhidden || []) await this.store.addRemovedOverride(key);
+            if (selection) await this.store.restoreWeekSelection({ ...selection, addedAt: new Date().toISOString() });
+            if (idea) await this.store.addWeekIdea(idea.templateId, idea.items);
+            this.showToast("Remis dans ta semaine");
+          }
+        } catch (e) { this.showToast(this.friendlyError(e)); }
+        await this.refreshAfterAutoCook();
+      });
+    },
+
+    // ------------------------------------------------ v0.10 : « Toujours là ? », « Congelé »
+    freshnessOf(item) { return freshness(item); },
+    async setFridgeState(key, state) {
+      await this.runOnce("state:" + key, async () => {
+        try {
+          for (const raw of this.fridgeItems[key]?.rawKeys || []) await this.store.setFridgeState(raw, state);
+        } catch (e) { this.showToast(this.friendlyError(e)); }
+        await this.refreshFridge();
+      });
+    },
+    async confirmStillThere(key) { await this.setFridgeState(key, { seenAt: new Date().toISOString() }); },
+    async markFrozen(key) { await this.setFridgeState(key, { seenAt: new Date().toISOString(), frozen: true }); },
+    // « Non » : il quitte le Frigo et revient dans la liste.
+    async markGone(key) {
+      const listBefore = this.shoppingList;
+      await this.removeFridgeItemAction(key);
+      this.notifyAdded(listBefore);
+    },
+    openCheckEdit(key) { if (this.fridgeItems[key]) this.openFridgeEdit(this.fridgeItems[key]); },
+
     // ✕ retire toute la ligne (besoin des recettes et ajouts à la main), après confirmation.
     requestRemove(item) { this.pendingRemoveItem = item; },
     async confirmRemove() {
@@ -2078,6 +2196,7 @@ const app = Vue.createApp({
       this.profile = await this.store.getProfile();
       this.setProfileForm();
       await this.refreshAll();
+      await this.runAutoCook();
     } else {
       this.session = await this.store.getSession();
       if (this.session) {
@@ -2086,6 +2205,7 @@ const app = Vue.createApp({
         await this.refreshFamily();
         await this.refreshAll();
         this.subscribeRealtime();
+        await this.runAutoCook();
       }
     }
     this.booted = true;

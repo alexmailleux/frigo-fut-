@@ -105,7 +105,7 @@ const LocalStore = {
     const list = lsGet(LS_KEYS.weekSelections, []);
     const idx = list.findIndex(s => s.recipeId === recipeId);
     if (idx >= 0) list[idx].servings = servings;
-    else list.push({ recipeId, servings });
+    else list.push({ recipeId, servings, addedAt: new Date().toISOString() });
     lsSet(LS_KEYS.weekSelections, list);
     return list;
   },
@@ -124,13 +124,26 @@ const LocalStore = {
     lsSet(LS_KEYS.weekSelections, list);
     return list;
   },
+  // v0.10 : retire un plat échu et le rend à l'appelant ; null s'il a déjà été traité.
+  async claimWeekSelection(recipeId, before) {
+    const list = lsGet(LS_KEYS.weekSelections, []);
+    const sel = list.find(s => s.recipeId === recipeId && s.addedAt && s.addedAt < before);
+    if (!sel) return null;
+    lsSet(LS_KEYS.weekSelections, list.filter(s => s !== sel));
+    return sel;
+  },
+  async restoreWeekSelection(sel) {
+    const list = lsGet(LS_KEYS.weekSelections, []);
+    if (!list.some(s => s.recipeId === sel.recipeId)) list.push(sel);
+    lsSet(LS_KEYS.weekSelections, list);
+  },
 
   async getWeekIdeas() {
     return lsGet(LS_KEYS.weekIdeas, []);
   },
   async addWeekIdea(templateId, items) {
     const list = lsGet(LS_KEYS.weekIdeas, []);
-    list.push({ id: "idea-" + uid(), templateId, items });
+    list.push({ id: "idea-" + uid(), templateId, items, addedAt: new Date().toISOString() });
     lsSet(LS_KEYS.weekIdeas, list);
     return list;
   },
@@ -139,14 +152,22 @@ const LocalStore = {
     lsSet(LS_KEYS.weekIdeas, list);
     return list;
   },
+  async claimWeekIdea(id, before) {
+    const list = lsGet(LS_KEYS.weekIdeas, []);
+    const idea = list.find(i => i.id === id && i.addedAt && i.addedAt < before);
+    if (!idea) return null;
+    lsSet(LS_KEYS.weekIdeas, list.filter(i => i !== idea));
+    return idea;
+  },
 
   // Journal des cuissons (v0.5.4) : une entrée par clic « Cuisiné ».
   async getCookedLog() {
     return lsGet(LS_KEYS.cookedLog, []);
   },
-  async addCookedEntry(kind, refId) {
+  // `autoUndo` (v0.10) : de quoi annuler une déduction automatique, tant que personne n'a répondu.
+  async addCookedEntry(kind, refId, autoUndo = null) {
     const list = lsGet(LS_KEYS.cookedLog, []);
-    list.push({ id: "cook-" + uid(), kind, refId, cookedAt: new Date().toISOString() });
+    list.push({ id: "cook-" + uid(), kind, refId, cookedAt: new Date().toISOString(), autoUndo });
     lsSet(LS_KEYS.cookedLog, list);
     return list;
   },
@@ -154,6 +175,18 @@ const LocalStore = {
     const list = lsGet(LS_KEYS.cookedLog, []).filter(e => e.id !== id);
     lsSet(LS_KEYS.cookedLog, list);
     return list;
+  },
+  async confirmAutoCooked(id) {
+    const list = lsGet(LS_KEYS.cookedLog, []).map(e => e.id === id ? { ...e, autoUndo: null } : e);
+    lsSet(LS_KEYS.cookedLog, list);
+    return list;
+  },
+  async takeAutoCooked(id) {
+    const list = lsGet(LS_KEYS.cookedLog, []);
+    const entry = list.find(e => e.id === id && e.autoUndo);
+    if (!entry) return null;
+    lsSet(LS_KEYS.cookedLog, list.filter(e => e !== entry));
+    return entry;
   },
 
   // Réglages du foyer (v0.5.5) : { defaultServings: null | 1–12 }.
@@ -231,7 +264,24 @@ const LocalStore = {
     const map = lsGet(LS_KEYS.fridge, {});
     const existing = map[key];
     const newQty = Math.round(((existing ? existing.qty : 0) + (qty || 0)) * 100) / 100;
-    map[key] = { key, name, unit, qty: newQty };
+    map[key] = { key, name, unit, qty: newQty, seenAt: new Date().toISOString(), frozen: false };
+    lsSet(LS_KEYS.fridge, map);
+    return map;
+  },
+  // v0.10 : confirmation ou congélation d'une ligne.
+  async setFridgeState(key, state) {
+    const map = lsGet(LS_KEYS.fridge, {});
+    if (map[key]) map[key] = { ...map[key], ...state };
+    lsSet(LS_KEYS.fridge, map);
+    return map;
+  },
+  // v0.10 : annulation d'une déduction. La date et « congelé » de la ligne ne sont pas renouvelés.
+  async restoreFridge(row) {
+    const map = lsGet(LS_KEYS.fridge, {});
+    const existing = map[row.key];
+    map[row.key] = existing
+      ? { ...existing, qty: Math.round((existing.qty + row.qty) * 100) / 100 }
+      : { key: row.key, name: row.name, unit: row.unit, qty: row.qty, seenAt: row.seenAt, frozen: row.frozen };
     lsSet(LS_KEYS.fridge, map);
     return map;
   },
@@ -254,13 +304,13 @@ const LocalStore = {
   // du nom+unité, un changement de l'un ou l'autre "renomme" l'article : on
   // fusionne (somme) avec un article existant de même nouvelle clé, s'il y
   // en a un.
-  async updateFridgeItem(oldKey, name, unit, qty) {
+  async updateFridgeItem(oldKey, name, unit, qty, frozen = false) {
     const map = lsGet(LS_KEYS.fridge, {});
     const newKey = normalizeKey(name, unit);
     delete map[oldKey];
     const existing = map[newKey];
     const finalQty = Math.round(((existing ? existing.qty : 0) + (qty || 0)) * 100) / 100;
-    map[newKey] = { key: newKey, name, unit, qty: finalQty };
+    map[newKey] = { key: newKey, name, unit, qty: finalQty, seenAt: new Date().toISOString(), frozen };
     lsSet(LS_KEYS.fridge, map);
     return map;
   },
@@ -497,7 +547,7 @@ function makeSupaStore(client) {
       if (!currentFamilyId) return [];
       const { data, error } = await client.from("weekly_selections").select("*").eq("family_id", currentFamilyId);
       if (error) return [];
-      return data.map(d => ({ recipeId: d.recipe_id, servings: d.servings, swaps: d.swaps || [] }));
+      return data.map(d => ({ recipeId: d.recipe_id, servings: d.servings, swaps: d.swaps || [], addedAt: d.created_at }));
     },
     async upsertWeekSelection(recipeId, servings) {
       if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
@@ -521,13 +571,30 @@ function makeSupaStore(client) {
         .eq("family_id", currentFamilyId).eq("recipe_id", recipeId);
       return this.getWeekSelections();
     },
+    // v0.10 : la suppression sert de verrou, un seul téléphone reçoit la ligne.
+    async claimWeekSelection(recipeId, before) {
+      if (!currentFamilyId) return null;
+      const { data, error } = await client.from("weekly_selections").delete()
+        .eq("family_id", currentFamilyId).eq("recipe_id", recipeId).lt("created_at", before).select("*");
+      if (error) throw error;
+      const d = data[0];
+      return d ? { recipeId: d.recipe_id, servings: d.servings, swaps: d.swaps || [], addedAt: d.created_at } : null;
+    },
+    async restoreWeekSelection(sel) {
+      if (!currentFamilyId) return;
+      const { error } = await client.from("weekly_selections").upsert({
+        family_id: currentFamilyId, recipe_id: sel.recipeId, servings: sel.servings,
+        swaps: sel.swaps || [], added_by: currentUserId, created_at: sel.addedAt
+      }, { onConflict: "family_id,recipe_id", ignoreDuplicates: true });
+      if (error) throw error;
+    },
 
     async getWeekIdeas() {
       if (!currentFamilyId) return [];
       const { data, error } = await client.from("week_ideas").select("*")
         .eq("family_id", currentFamilyId).order("created_at", { ascending: true });
       if (error) return [];
-      return data.map(d => ({ id: d.id, templateId: d.template_id, items: d.items || [] }));
+      return data.map(d => ({ id: d.id, templateId: d.template_id, items: d.items || [], addedAt: d.created_at }));
     },
     async addWeekIdea(templateId, items) {
       if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
@@ -542,19 +609,29 @@ function makeSupaStore(client) {
       await client.from("week_ideas").delete().eq("family_id", currentFamilyId).eq("id", id);
       return this.getWeekIdeas();
     },
+    async claimWeekIdea(id, before) {
+      if (!currentFamilyId) return null;
+      const { data, error } = await client.from("week_ideas").delete()
+        .eq("family_id", currentFamilyId).eq("id", id).lt("created_at", before).select("*");
+      if (error) throw error;
+      const d = data[0];
+      return d ? { id: d.id, templateId: d.template_id, items: d.items || [], addedAt: d.created_at } : null;
+    },
 
     // Journal des cuissons (v0.5.4). Table absente ou erreur de lecture : journal vide (l'app
     // fonctionne sans). L'ajout et le retrait signalent l'erreur à l'appelant.
     async getCookedLog() {
       if (!currentFamilyId) return [];
-      const { data, error } = await client.from("cooked_log").select("id, kind, ref_id, cooked_at")
+      const { data, error } = await client.from("cooked_log").select("id, kind, ref_id, cooked_at, auto_undo")
         .eq("family_id", currentFamilyId).order("cooked_at", { ascending: true });
       if (error) { console.info("Journal des cuissons indisponible", error); return []; }
-      return data.map(d => ({ id: d.id, kind: d.kind, refId: d.ref_id, cookedAt: d.cooked_at }));
+      return data.map(d => ({ id: d.id, kind: d.kind, refId: d.ref_id, cookedAt: d.cooked_at, autoUndo: d.auto_undo }));
     },
-    async addCookedEntry(kind, refId) {
+    async addCookedEntry(kind, refId, autoUndo = null) {
       if (!currentFamilyId) throw new Error("Rejoins ou crée une famille dans l'onglet Mon compte.");
-      const { error } = await client.from("cooked_log").insert({ family_id: currentFamilyId, kind, ref_id: refId });
+      const row = { family_id: currentFamilyId, kind, ref_id: refId };
+      if (autoUndo) row.auto_undo = autoUndo;
+      const { error } = await client.from("cooked_log").insert(row);
       if (error) throw error;
       return this.getCookedLog();
     },
@@ -563,6 +640,21 @@ function makeSupaStore(client) {
       const { error } = await client.from("cooked_log").delete().eq("family_id", currentFamilyId).eq("id", id);
       if (error) throw error;
       return this.getCookedLog();
+    },
+    async confirmAutoCooked(id) {
+      if (!currentFamilyId) return [];
+      const { error } = await client.from("cooked_log").update({ auto_undo: null })
+        .eq("family_id", currentFamilyId).eq("id", id);
+      if (error) throw error;
+      return this.getCookedLog();
+    },
+    async takeAutoCooked(id) {
+      if (!currentFamilyId) return null;
+      const { data, error } = await client.from("cooked_log").delete()
+        .eq("family_id", currentFamilyId).eq("id", id).not("auto_undo", "is", null).select("*");
+      if (error) throw error;
+      const d = data[0];
+      return d ? { id: d.id, kind: d.kind, refId: d.ref_id, cookedAt: d.cooked_at, autoUndo: d.auto_undo } : null;
     },
 
     // Réglages du foyer (v0.5.5), table family_settings. Table absente ou erreur de lecture :
@@ -666,7 +758,9 @@ function makeSupaStore(client) {
       const { data, error } = await client.from("fridge_items").select("*").eq("family_id", currentFamilyId);
       if (error) return {};
       const map = {};
-      data.forEach((row) => { map[row.item_key] = { key: row.item_key, name: row.name, unit: row.unit, qty: Number(row.qty) }; });
+      data.forEach((row) => {
+        map[row.item_key] = { key: row.item_key, name: row.name, unit: row.unit, qty: Number(row.qty), seenAt: row.seen_at, frozen: !!row.frozen };
+      });
       return map;
     },
     async addToFridge(key, name, unit, qty) {
@@ -675,8 +769,31 @@ function makeSupaStore(client) {
       const existing = current[key];
       const newQty = Math.round(((existing ? existing.qty : 0) + (qty || 0)) * 100) / 100;
       const { error } = await client.from("fridge_items").upsert({
-        family_id: currentFamilyId, item_key: key, name, unit, qty: newQty
+        family_id: currentFamilyId, item_key: key, name, unit, qty: newQty,
+        seen_at: new Date().toISOString(), frozen: false
       }, { onConflict: "family_id,item_key" });
+      if (error) throw error;
+      return this.getFridgeItems();
+    },
+    async setFridgeState(key, state) {
+      if (!currentFamilyId) return {};
+      const patch = {};
+      if ("seenAt" in state) patch.seen_at = state.seenAt;
+      if ("frozen" in state) patch.frozen = state.frozen;
+      const { error } = await client.from("fridge_items").update(patch).eq("family_id", currentFamilyId).eq("item_key", key);
+      if (error) throw error;
+      return this.getFridgeItems();
+    },
+    async restoreFridge(row) {
+      if (!currentFamilyId) return {};
+      const existing = (await this.getFridgeItems())[row.key];
+      const { error } = existing
+        ? await client.from("fridge_items").update({ qty: Math.round((existing.qty + row.qty) * 100) / 100 })
+            .eq("family_id", currentFamilyId).eq("item_key", row.key)
+        : await client.from("fridge_items").insert({
+            family_id: currentFamilyId, item_key: row.key, name: row.name, unit: row.unit, qty: row.qty,
+            seen_at: row.seenAt || new Date().toISOString(), frozen: !!row.frozen
+          });
       if (error) throw error;
       return this.getFridgeItems();
     },
@@ -704,12 +821,14 @@ function makeSupaStore(client) {
     // du nom+unité, un changement de l'un ou l'autre "renomme" l'article :
     // on fusionne (somme) avec un article existant de même nouvelle clé,
     // s'il y en a un.
-    async updateFridgeItem(oldKey, name, unit, qty) {
+    async updateFridgeItem(oldKey, name, unit, qty, frozen = false) {
       if (!currentFamilyId) return {};
       const newKey = normalizeKey(name, unit);
+      // Une ligne modifiée a été regardée : elle est datée d'aujourd'hui.
+      const seen = { seen_at: new Date().toISOString(), frozen };
       if (newKey === oldKey) {
         const { error } = await client.from("fridge_items")
-          .update({ name, unit, qty }).eq("family_id", currentFamilyId).eq("item_key", oldKey);
+          .update({ name, unit, qty, ...seen }).eq("family_id", currentFamilyId).eq("item_key", oldKey);
         if (error) throw error;
         return this.getFridgeItems();
       }
@@ -718,7 +837,7 @@ function makeSupaStore(client) {
       const finalQty = Math.round(((existing ? existing.qty : 0) + (qty || 0)) * 100) / 100;
       // On écrit d'abord la nouvelle ligne : si l'écriture échoue, l'ancienne reste intacte.
       const { error } = await client.from("fridge_items").upsert({
-        family_id: currentFamilyId, item_key: newKey, name, unit, qty: finalQty
+        family_id: currentFamilyId, item_key: newKey, name, unit, qty: finalQty, ...seen
       }, { onConflict: "family_id,item_key" });
       if (error) throw error;
       const { error: delError } = await client.from("fridge_items").delete()

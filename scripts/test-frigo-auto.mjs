@@ -5,6 +5,7 @@ import {
   recipeUsage, ideaUsage, deductionPlan
 } from '../js/frigo-logic.js';
 import { mergeFridge } from '../js/units-logic.js';
+import { registerCustomIngredients } from '../js/ingredients-ref.js';
 
 const now = new Date(2027, 0, 20, 10, 0);
 const daysAgo = (n, h = 12) => new Date(2027, 0, 20 - n, h).toISOString();
@@ -18,6 +19,16 @@ const expected = {
 };
 for (const [name, days] of Object.entries(expected)) assert.equal(shelfDays(name), days, name);
 assert.equal(shelfDays('Saumon', true), 120);
+
+// Ingrédients ajoutés par le foyer : le délai suit le rayon
+registerCustomIngredients([
+  { name: 'haché porc veau', rayon: 'Viandes & poissons', units: ['g'] },
+  { name: 'filet de maquereau maison', rayon: 'Viandes & poissons', units: ['g'] },
+  { name: 'Essuie-tout', rayon: 'Autres', units: ['pièce'] }
+]);
+assert.equal(shelfDays('haché porc veau'), 5);
+assert.equal(shelfDays('filet de maquereau maison'), 3);
+assert.equal(shelfDays('Essuie-tout'), 120);
 
 assert.deepEqual(freshness({ name: 'Saumon', seenAt: daysAgo(3) }, now), { age: 3, frozen: false, stale: true });
 assert.equal(freshness({ name: 'Saumon', seenAt: daysAgo(2) }, now).stale, false);

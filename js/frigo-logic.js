@@ -51,8 +51,8 @@ export function shelfDays(name, frozen = false) {
   // Une herbe séchée passe au rayon épicerie (rayonOf).
   if (rayon === 'Épicerie & féculents') return KEEP_DAYS.other;
   const type = ingredientType(canon);
-  if (type) return KEEP_DAYS[BY_TYPE[type] || 'other'];
-  // Ingrédient ajouté par le foyer : seul son rayon est connu.
+  // Ingrédient ajouté par le foyer (type « custom ») : seul son rayon est connu.
+  if (type && type !== 'custom') return KEEP_DAYS[BY_TYPE[type] || 'other'];
   if (rayon === 'Viandes & poissons') return FISH_WORDS.test(n) ? KEEP_DAYS.fish : KEEP_DAYS.meat;
   if (rayon === 'Fruits & légumes') return KEEP_DAYS.vegetable;
   if (rayon === 'Produits laitiers & œufs') return KEEP_DAYS.dairy;

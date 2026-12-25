@@ -1,4 +1,4 @@
--- v0.10 — Le Frigo se tient tout seul. À appliquer une fois, avant d’essayer la v0.10.
+-- v0.10 — Le Frigo se tient tout seul. Appliqué le 25/12/2026 (accord d’Alex).
 -- À n'exécuter qu'une fois : le « update » remettrait sinon les dates de confirmation à zéro.
 
 -- date du dernier achat ou de la dernière confirmation

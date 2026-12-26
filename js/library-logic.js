@@ -11,7 +11,7 @@
  */
 
 const LIBRARY_CACHE_KEY = "repas_library_cache";
-const LIBRARY_CACHE_FORMAT = 1;
+const LIBRARY_CACHE_FORMAT = 2; // 2 : bienfaits
 
 // Ligne de la base → recette au format de l'app (mêmes champs que l'ancien recipes-data.js).
 function mapLibraryRow(row) {
@@ -32,6 +32,8 @@ function mapLibraryRow(row) {
     steps: row.steps || [],
     // Notes « à revoir » laissées à la génération de la bibliothèque (servent aux lots R).
     ...(row.review_notes && row.review_notes.length ? { _aRevoir: row.review_notes } : {}),
+    // Rubrique « Bienfaits » : la base ne donne que des clés, les textes sont dans benefits-data.js.
+    ...(row.bienfaits && row.bienfaits.length ? { benefits: row.bienfaits } : {}),
   };
 }
 

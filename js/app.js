@@ -20,6 +20,7 @@ import { normalizeRecipe, aggregateRecipeLines, isBasicLine, namesOverlap, nextS
 import { parseOptionalQty, chooseUnit, editUnitOptions, resolvePurchase, baseUnit, mergeShoppingLines, splitEditedTotal, returnEntry, needsToResurface, rebuyDefaults, linesFor } from './courses-logic.js';
 import { searchGroups, missingBasics } from './search-logic.js';
 import { swapLines, applySwaps, setSwap, clearSwap, swapDefaults, countSwaps } from './swap-logic.js';
+import { benefitsFor } from './benefits-logic.js';
 import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { freshness, checkBeforeShopping, daysBeforeAutoCook, isDue, autoCookCutoff, recipeUsage, ideaUsage, deductionPlan } from './frigo-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
@@ -378,6 +379,11 @@ const app = Vue.createApp({
       return this.weekSelections.find(s => s.recipeId === this.openRecipeId) || null;
     },
     openSwapCount() { return countSwaps(this.openRecipe_, this.openSelection?.swaps); },
+    // Rubrique « Bienfaits » : suit les remplacements de la semaine (un ingrédient retiré emporte le sien).
+    openBenefits() {
+      void this.customIngredients;
+      return benefitsFor(applySwaps(this.openRecipe_, this.openSelection?.swaps));
+    },
     // Toutes les lignes de la fiche, avec le remplacement de cette semaine s'il y en a un.
     scaledIngredientsForModal() {
       if (!this.openRecipe_) return [];
@@ -1912,6 +1918,7 @@ const app = Vue.createApp({
 
     // ------------------------------------------------ v0.10 : « Toujours là ? », « Congelé »
     freshnessOf(item) { return freshness(item); },
+    showBenefits() { this.$refs.benefits?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     async setFridgeState(key, state) {
       await this.runOnce("state:" + key, async () => {
         try {

@@ -961,6 +961,7 @@
             <span>👩‍🍳 {{ openRecipe_.difficulty }}</span>
             <span>🔥 {{ openRecipe_.kcal }} kcal/portion</span>
             <span v-if="seasonByRecipe[openRecipeId]?.isSeasonal">🌿 De saison</span>
+            <button v-if="openBenefits.length" type="button" class="link-btn" @click="showBenefits">✨ Bienfaits ↓</button>
           </div>
           <div class="cook-line">
             <span>🍳 {{ cookSummary(openRecipeId) }}</span>
@@ -1001,6 +1002,21 @@
             <div class="step-num">{{ i+1 }}</div>
             <p>{{ step }}</p>
           </div>
+
+          <section v-if="openBenefits.length" ref="benefits" class="benefits">
+            <h3 class="mt-24">✨ Bienfaits</h3>
+            <article v-for="b in openBenefits" :key="b.key" class="benefit">
+              <span class="benefit-level" :class="'benefit-' + b.level">{{ b.levelLabel }}</span>
+              <h4>{{ b.title }}</h4>
+              <p>{{ b.text }}</p>
+              <p v-if="b.figure" class="benefit-small">{{ b.figure }}</p>
+              <p v-if="b.note" class="benefit-small">{{ b.note }}</p>
+              <p v-if="b.caution" class="benefit-caution">⚠️ {{ b.caution }}</p>
+              <a class="benefit-source" :href="b.source.url" target="_blank" rel="noopener">Source : {{ b.source.label }}</a>
+            </article>
+            <p class="benefit-small">Teneurs estimées à partir de la recette d'origine, non mesurées. Ce ne sont pas des conseils médicaux.</p>
+            <p v-if="openSwapCount" class="benefit-small">Tu as remplacé un ingrédient : les chiffres ne tiennent pas compte de ce changement.</p>
+          </section>
         </div>
 
         <div class="recipe-modal-actions">

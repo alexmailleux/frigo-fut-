@@ -75,7 +75,7 @@ export function librarySqlBackup(recipes, now = new Date()) {
     base_servings: r.baseServings, prep_minutes: r.prepMinutes ?? null, difficulty: r.difficulty ?? null,
     kcal: r.kcal ?? null, tags: r.tags || [], emoji: r.emoji ?? null, source: r.source ?? null,
     source_url: r.url ?? null, ingredients: r.ingredients || [], steps: r.steps || [],
-    review_notes: r._aRevoir || [],
+    review_notes: r._aRevoir || [], bienfaits: r.benefits || [],
   }));
   const json = JSON.stringify(rows);
   let tag = 'frigo';
@@ -84,18 +84,18 @@ export function librarySqlBackup(recipes, now = new Date()) {
 -- Créée le ${isoDay(now)}. Pour restaurer : coller ce fichier dans l'éditeur SQL de Supabase.
 -- Chaque recette du fichier reprend son contenu sauvegardé ; les autres recettes ne sont pas touchées.
 insert into library_recipes (id, number, title, subtitle, base_servings, prep_minutes, difficulty,
-  kcal, tags, emoji, source, source_url, ingredients, steps, review_notes)
+  kcal, tags, emoji, source, source_url, ingredients, steps, review_notes, bienfaits)
 select e->>'id', (e->>'number')::int, e->>'title', e->>'subtitle', (e->>'base_servings')::int,
   (e->>'prep_minutes')::int, e->>'difficulty', (e->>'kcal')::int,
   array(select jsonb_array_elements_text(e->'tags')), e->>'emoji', e->>'source', e->>'source_url',
-  e->'ingredients', e->'steps', array(select jsonb_array_elements_text(e->'review_notes'))
+  e->'ingredients', e->'steps', array(select jsonb_array_elements_text(e->'review_notes')), e->'bienfaits'
 from jsonb_array_elements($${tag}$${json}$${tag}$::jsonb) e
 on conflict (id) do update set
   number = excluded.number, title = excluded.title, subtitle = excluded.subtitle,
   base_servings = excluded.base_servings, prep_minutes = excluded.prep_minutes,
   difficulty = excluded.difficulty, kcal = excluded.kcal, tags = excluded.tags, emoji = excluded.emoji,
   source = excluded.source, source_url = excluded.source_url, ingredients = excluded.ingredients,
-  steps = excluded.steps, review_notes = excluded.review_notes;
+  steps = excluded.steps, review_notes = excluded.review_notes, bienfaits = excluded.bienfaits;
 `;
 }
 

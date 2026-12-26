@@ -1,7 +1,8 @@
 /* GÉNÉRÉ — référentiel v0.5.2, puis décisions v0.5.3 d'Alex (scripts/apply-verif-v053.mjs, 29/11/2026).
  * Ne pas éditer à la main : corriger dans une feuille de validation puis régénérer.
  * Retouches à la main validées par Alex le 24/12/2026 : Origan en épice, Guanciale, Pecorino romano,
- * Tortelloni ricotta-épinards de nouveau proposé. Le script de la v0.5.3 ne les contient pas. */
+ * Tortelloni ricotta-épinards de nouveau proposé ; les 27 ingrédients du lot A8 (rubrique
+ * « Bienfaits »). Le script de la v0.5.3 ne les contient pas. */
 
 export const TYPE_RAYON = {
   "aromate": "Fruits & légumes",
@@ -519,7 +520,35 @@ export const INGREDIENTS = [
   ["Sauce de poisson vegan", "sauce", 0, ["cs", "cc", "ml"], []],
   ["Coulis de tomate", "sauce", 0, ["ml", "cs"], ["coulis"]],
   ["Vinaigre blanc", "sauce", 1, ["cs", "cc"], []],
-  ["Vinaigre balsamique blanc", "sauce", 1, ["cs", "cc"], []]
+  ["Vinaigre balsamique blanc", "sauce", 1, ["cs", "cc"], []],
+  // Lot A8 (26/12/2026) : légumes oubliés, fruits et plantes, jusque-là ajoutés au foyer en base.
+  ["Radis noir", "legume", 0, ["pièce", "g"], ["radis noirs"]],
+  ["Chou-rave", "legume", 0, ["pièce", "g"], ["choux-raves"]],
+  ["Chou de Milan", "legume", 0, ["pièce", "g"], ["chou de Savoie"]],
+  ["Pâtisson", "legume", 0, ["pièce", "g"], ["pâtissons"]],
+  ["Persil tubéreux", "legume", 0, ["g", "pièce"], ["persil racine"]],
+  ["Cerfeuil tubéreux", "legume", 0, ["g"], []],
+  ["Crosne", "legume", 0, ["g"], ["crosnes", "crosnes du Japon"]],
+  ["Ortie", "legume", 0, ["g"], ["orties", "jeunes orties"]],
+  ["Oseille", "aromate", 0, ["g", "bouquet"], []],
+  ["Pourpier", "salade", 0, ["g"], []],
+  ["Pissenlit", "salade", 0, ["g"], ["feuilles de pissenlit"]],
+  ["Claytone", "salade", 0, ["g"], ["claytone de Cuba", "pourpier d'hiver"]],
+  ["Rhubarbe", "fruit", 0, ["g", "pièce"], []],
+  ["Cassis", "fruit", 0, ["g"], []],
+  ["Groseille", "fruit", 0, ["g"], ["groseilles"]],
+  ["Mûre", "fruit", 0, ["g"], ["mûres"]],
+  ["Coing", "fruit", 0, ["pièce", "g"], ["coings"]],
+  ["Châtaigne", "fruit", 0, ["g"], ["châtaignes", "marrons"]],
+  ["Carvi", "epice", 0, ["cc", "g"], []],
+  ["Sarriette", "aromate", 0, ["bouquet", "g"], []],
+  ["Livèche", "aromate", 0, ["bouquet", "g"], []],
+  ["Menthe poivrée", "aromate", 0, ["bouquet", "g"], []],
+  ["Mélisse séchée", "epice", 0, ["g"], ["mélisse"]],
+  ["Tilleul séché", "epice", 0, ["g"], ["tilleul"]],
+  ["Camomille séchée", "epice", 0, ["g"], ["camomille"]],
+  ["Feuilles d'ortie séchées", "epice", 0, ["g"], ["ortie séchée"]],
+  ["Racine de pissenlit séchée", "epice", 0, ["g"], ["racine de pissenlit"]]
 ];
 
 /** Types acceptés par gabarit du vide-frigo (étape 3). Absents = basiques, jamais proposés. */
@@ -1996,6 +2025,9 @@ export const CONVERSIONS = { kg: ['g', 1000], l: ['ml', 1000], cl: ['ml', 10], d
 
 /** Reconnus pour les recettes existantes, jamais suggérés dans un champ ingrédient. */
 export const HIDDEN_INGREDIENTS = ["Béchamel","Nem","Beurre blanc"];
+
+/** Peu courants : proposés après les autres pendant la frappe (« car » doit donner Carotte, pas Carvi). */
+export const RARE_INGREDIENTS = ["Radis noir", "Chou-rave", "Chou de Milan", "Pâtisson", "Persil tubéreux", "Cerfeuil tubéreux", "Crosne", "Ortie", "Oseille", "Pourpier", "Pissenlit", "Claytone", "Rhubarbe", "Cassis", "Groseille", "Mûre", "Coing", "Châtaigne", "Carvi", "Sarriette", "Livèche", "Menthe poivrée", "Mélisse séchée", "Tilleul séché", "Camomille séchée", "Feuilles d'ortie séchées", "Racine de pissenlit séchée"];
 
 /** Famille -> variétés. Taper le nom de la famille les propose ; le filtre de recettes les inclut. */
 export const FAMILIES = {

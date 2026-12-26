@@ -10,10 +10,11 @@
  *   unknown    : inconnu, à proposer à l'ajout
  */
 import Fuse from 'fuse.js';
-import { INGREDIENTS, TYPE_RAYON, TEMPLATE_TYPES, RECIPE_NAME_MAP, CONVERSIONS, FAMILIES, HIDDEN_INGREDIENTS } from './ingredients-data.js';
+import { INGREDIENTS, TYPE_RAYON, TEMPLATE_TYPES, RECIPE_NAME_MAP, CONVERSIONS, FAMILIES, HIDDEN_INGREDIENTS, RARE_INGREDIENTS } from './ingredients-data.js';
 import { PACKAGING } from './packaging-data.js';
 
 const HIDDEN = new Set(HIDDEN_INGREDIENTS); // reconnus, jamais proposés
+const RARE = new Set(RARE_INGREDIENTS); // proposés après les ingrédients courants
 const visible = (names) => names.filter((n) => !HIDDEN.has(n));
 const strip = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const NOISE = new Set(['frais', 'fraiche', 'fraiches', 'hache', 'hachee', 'haches', 'hachees', 'emince', 'eminces', 'coupe', 'coupes', 'rape', 'rapee', 'bio', 'de', 'du', 'des', 'la', 'le', 'les', 'd', 'l', 'au', 'aux', 'en', 'et', 'a', 'un', 'une']);
@@ -156,7 +157,7 @@ function rankSuggestions(k, f, limit) {
       else if (n.split(' ').some((w) => w.startsWith(k))) best = Math.min(best, 1);
       else if (foldKey(l).startsWith(f)) best = Math.min(best, 2);
     }
-    if (best < 9 && !HIDDEN.has(name)) out.push([best, name]);
+    if (best < 9 && !HIDDEN.has(name)) out.push([best + (RARE.has(name) ? 0.5 : 0), name]);
   }
   out.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length);
   let names = out.slice(0, limit).map((o) => o[1]);

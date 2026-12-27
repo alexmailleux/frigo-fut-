@@ -60,6 +60,47 @@ export function seasonInfo(recipe, month) {
   return { total, inSeason, share: total ? inSeason / total : null, isSeasonal: total > 0 && inSeason === total };
 }
 
+/* ------------------------------------------------------------------ saisons d'une recette */
+export const SEASONS = [
+  { key: 'printemps', label: 'Printemps', emoji: '🌸', months: [2, 3, 4] },
+  { key: 'ete', label: 'Été', emoji: '☀️', months: [5, 6, 7] },
+  { key: 'automne', label: 'Automne', emoji: '🍂', months: [8, 9, 10] },
+  { key: 'hiver', label: 'Hiver', emoji: '❄️', months: [11, 0, 1] },
+];
+/** Choix du filtre « Saison » de l'onglet Recettes. */
+export const SEASON_FILTERS = [
+  { key: 'now', label: 'De saison', emoji: '🌿' },
+  ...SEASONS,
+  { key: 'annee', label: 'Toute l’année', emoji: '📅' },
+];
+
+/**
+ * Saisons d'une recette, calculées à partir de ses fruits et légumes : { keys, allYear, label }.
+ * Une saison compte si, au moins 2 de ses 3 mois, tous les produits comptés sont de saison ; si
+ * aucune n'y arrive, un seul mois commun suffit (asperges et petits pois : printemps et été).
+ * `allYear` : aucun produit saisonnier, ou les quatre saisons. Produits jamais de saison en même
+ * temps (la recette mélange vraiment les saisons) : ni saison ni « toute l'année » (label vide).
+ */
+export function recipeSeasons(recipe) {
+  const counted = seasonalProduce(recipe);
+  const atLeast = (n) => SEASONS.filter((s) =>
+    s.months.filter((m) => counted.every((name) => inSeasonNow(name, m))).length >= n);
+  const solid = counted.length ? atLeast(2) : SEASONS;
+  const matches = solid.length ? solid : atLeast(1);
+  const allYear = matches.length === SEASONS.length;
+  const keys = allYear ? [] : matches.map((s) => s.key);
+  const label = allYear ? 'Toute l’année' : matches.map((s) => s.label).join(' · ');
+  return { keys, allYear, label };
+}
+
+/** La recette passe-t-elle le filtre ? `now` : la marque 🌿 du mois en cours (seasonInfo). */
+export function matchesSeasonFilter(filter, seasons, now) {
+  if (!filter) return true;
+  if (filter === 'now') return !!now?.isSeasonal;
+  if (filter === 'annee') return !!seasons?.allYear;
+  return !!seasons?.keys.includes(filter);
+}
+
 /** Semaine ISO (lundi à dimanche), « 2026-S52 » : la liste proposée change avec elle. */
 export function weekKey(date) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));

@@ -145,6 +145,16 @@
           <div class="chip" :class="{active: showOnlyMine}" @click="showOnlyMine=!showOnlyMine">👩‍🍳 Mes recettes</div>
           <div class="chip" :class="{active: showFridgeOnly}" @click="toggleFridgeOnly">🧊 Frigo</div>
           <div class="chip" :class="{active: showNeverCooked}" @click="showNeverCooked=!showNeverCooked">🆕 Jamais cuisinées</div>
+          <div class="dropdown-wrap season-filter" :class="{'is-open': openDropdown==='season'}">
+            <div class="chip" :class="{active: seasonFilter}" role="button" tabindex="0" aria-haspopup="true" :aria-expanded="openDropdown==='season'"
+                 @click="toggleDropdown('season')" @keyup.enter="toggleDropdown('season')">
+              {{ activeSeasonFilter ? activeSeasonFilter.emoji + ' ' + activeSeasonFilter.label : '🌿 Saison' }} ▾
+            </div>
+            <div v-if="openDropdown==='season'" class="dropdown-panel">
+              <div class="dropdown-option" :class="{chosen: !seasonFilter}" @click="setSeasonFilter(null)">Toutes les recettes</div>
+              <div v-for="f in seasonFilterOptions" :key="f.key" class="dropdown-option" :class="{chosen: seasonFilter===f.key}" @click="setSeasonFilter(f.key)">{{ f.emoji }} {{ f.label }}</div>
+            </div>
+          </div>
           <div class="chip chip-action" @click="openAddRecipe">➕ Ajouter</div>
         </div>
 
@@ -324,6 +334,7 @@
               <div class="subtitle">{{ recipe.subtitle }}</div>
               <div class="meta">⏱ {{ recipe.prepMinutes }} min · {{ recipe.difficulty }}</div>
               <div v-if="seasonByRecipe[recipe.id]?.isSeasonal" class="meta season-meta">🌿 De saison</div>
+              <div v-if="seasonsByRecipe[recipe.id]?.label" class="meta">📅 {{ seasonsByRecipe[recipe.id].label }}</div>
               <div v-if="recipeCookStats[recipe.id]" class="meta cook-meta">{{ cookSummary(recipe.id, true) }}</div>
               <div v-if="showFridgeOnly && fridgeMatchCounts[recipe.id]" class="meta" style="color:var(--yellow-dark);font-weight:800;">🧊 {{ fridgeMatchCounts[recipe.id] }} ingrédient{{ fridgeMatchCounts[recipe.id]>1?'s':'' }} du Frigo</div>
             </div>
@@ -961,6 +972,7 @@
             <span>👩‍🍳 {{ openRecipe_.difficulty }}</span>
             <span>🔥 {{ openRecipe_.kcal }} kcal/portion</span>
             <span v-if="seasonByRecipe[openRecipeId]?.isSeasonal">🌿 De saison</span>
+            <span v-if="seasonsByRecipe[openRecipeId]?.label">📅 {{ seasonsByRecipe[openRecipeId].label }}</span>
             <button v-if="openBenefits.length" type="button" class="link-btn" @click="showBenefits">✨ Bienfaits ↓</button>
           </div>
           <div class="cook-line">

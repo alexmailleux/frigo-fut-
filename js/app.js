@@ -24,7 +24,7 @@ import { benefitsFor } from './benefits-logic.js';
 import { toBase, stockKey, packFor, mergeFridge, subtractionPlan } from './units-logic.js';
 import { freshness, checkBeforeShopping, daysBeforeAutoCook, isDue, autoCookCutoff, recipeUsage, ideaUsage, deductionPlan } from './frigo-logic.js';
 import { PERIODS, DEFAULT_PERIOD, periodRange, inRange, statsByRef, latestEntry, ranking, distinctRecipes, breakdown, formatCookDate, forgottenRecipes } from './cooked-logic.js';
-import { seasonInfo, rankSuggestions, fillSlots } from './suggest-logic.js';
+import { seasonInfo, rankSuggestions, fillSlots, recipeSeasons, matchesSeasonFilter, SEASON_FILTERS } from './suggest-logic.js';
 import { buildBackup, backupFileName, householdRecipes, recipesToText, librarySqlBackup } from './backup-logic.js';
 import { addedNames, stillInList, createNotifier } from './push-logic.js';
 import { pushSupported, pushState, enablePush, disablePush, resyncPush, currentSubscription } from './push-client.js';
@@ -82,6 +82,7 @@ const app = Vue.createApp({
       showOnlyMine: false,
       showFridgeOnly: false,
       showNeverCooked: false,
+      seasonFilter: null,      // null | 'now' | 'printemps' | 'ete' | 'automne' | 'hiver' | 'annee'
       videFrigoOpen: true,
       forgottenOpen: true,    // ruban « À refaire ? » (v0.5.5)
       // v0.8 : suggestions de la semaine (onglet Ma semaine)
@@ -111,7 +112,7 @@ const app = Vue.createApp({
       ingredientInput: "",
       ingredientInputFocused: false,
       ingredientMatchMode: "any", // 'any' = au moins un | 'all' = tous
-      openDropdown: null, // 'protein' | 'origin' | 'mealtype' | 'tags' | 'sort' | null
+      openDropdown: null, // 'protein' | 'origin' | 'mealtype' | 'tags' | 'sort' | 'season' | null
 
       // recettes
       customRecipes: [],
@@ -292,7 +293,7 @@ const app = Vue.createApp({
       return n;
     },
     hasActiveFilters() {
-      return this.showOnlyMine || this.showFridgeOnly || this.showNeverCooked || !!this.recipeSearchQuery.trim() || this.activeFilterChips.length > 0 ||
+      return this.showOnlyMine || this.showFridgeOnly || this.showNeverCooked || !!this.seasonFilter || !!this.recipeSearchQuery.trim() || this.activeFilterChips.length > 0 ||
         this.prepMinMinutes > 0 || this.prepMaxMinutes < PREP_SLIDER_MAX || this.ingredientFilterList.length > 0;
     },
     // Table [recipeId -> nombre d'ingrédients du Frigo utilisés], pour le
@@ -330,6 +331,9 @@ const app = Vue.createApp({
       }
       if (this.showNeverCooked) {
         list = list.filter(r => !this.recipeCookStats[r.id]);
+      }
+      if (this.seasonFilter) {
+        list = list.filter(r => matchesSeasonFilter(this.seasonFilter, this.seasonsByRecipe[r.id], this.seasonByRecipe[r.id]));
       }
 
       // Chaque catégorie a son propre opérateur (ET/OU), réglable par l'utilisateur.
@@ -599,6 +603,12 @@ const app = Vue.createApp({
       const month = new Date().getMonth();
       return Object.fromEntries(this.allRecipes.map(r => [r.id, seasonInfo(r, month)]));
     },
+    seasonsByRecipe() {
+      void this.customIngredients;
+      return Object.fromEntries(this.allRecipes.map(r => [r.id, recipeSeasons(r)]));
+    },
+    seasonFilterOptions() { return SEASON_FILTERS; },
+    activeSeasonFilter() { return SEASON_FILTERS.find(f => f.key === this.seasonFilter) || null; },
     seasonShares() {
       return Object.fromEntries(Object.entries(this.seasonByRecipe).map(([id, s]) => [id, s.share]));
     },
@@ -776,6 +786,7 @@ const app = Vue.createApp({
         return a.localeCompare(b, "fr");
       });
     },
+    setSeasonFilter(key) { this.seasonFilter = key; this.openDropdown = null; },
     toggleDropdown(name) { this.openDropdown = this.openDropdown === name ? null : name; },
     closeDropdown() { this.openDropdown = null; },
     // Toggle générique réutilisé par les 4 filtres (Protéine/Origine/Type de
@@ -850,6 +861,7 @@ const app = Vue.createApp({
       this.showOnlyMine = false;
       this.showNeverCooked = false;
       this.showFridgeOnly = false;
+      this.seasonFilter = null;
       this.recipeSearchQuery = "";
       this.selectedProteins = [];
       this.selectedOrigins = [];

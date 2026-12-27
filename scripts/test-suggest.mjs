@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { SEASON, YEAR_ROUND } from '../js/season-data.js';
 import { getIngredient } from '../js/ingredients-ref.js';
-import { seasonInfo, weekKey, rankSuggestions, fillSlots, PAGE_SIZE } from '../js/suggest-logic.js';
+import { seasonInfo, weekKey, rankSuggestions, fillSlots, PAGE_SIZE, recipeSeasons, matchesSeasonFilter, SEASON_FILTERS } from '../js/suggest-logic.js';
 
 const line = (name, qty = 1, unit = 'pièce') => ({ name, label: name, qty, unit });
 const recipe = (id, ingredients, tags = ['Plat principal']) => ({ id, title: id, tags, baseServings: 4, ingredients });
@@ -38,6 +38,25 @@ assert.deepEqual(seasonInfo(recipe('m', [line('Poireau'), line('Tomate')]), DECE
   { total: 2, inSeason: 1, share: 0.5, isSeasonal: false });
 // deux lignes du même produit ne comptent qu'une fois
 assert.equal(seasonInfo(recipe('d', [line('Poireau'), line('Poireau')]), DECEMBRE).total, 1);
+
+/* ---------------------------------------------------------------- saisons d'une recette (filtre) */
+assert.deepEqual(SEASON_FILTERS.map((f) => f.key), ['now', 'printemps', 'ete', 'automne', 'hiver', 'annee']);
+assert.deepEqual(recipeSeasons(ratatouille), { keys: ['ete', 'automne'], allYear: false, label: 'Été · Automne' });
+// aucun produit saisonnier, ou des produits de toute l'année : « toute l'année », dans aucune des 4 saisons
+for (const r of [recipe('p', [line('Pâtes'), line('Oignon')]), recipe('e', [line('Épinards')])]) {
+  assert.deepEqual(recipeSeasons(r), { keys: [], allYear: true, label: 'Toute l’année' });
+}
+// aucune saison n'a 2 mois communs : un seul suffit (mai pour le printemps, juin pour l'été)
+assert.equal(recipeSeasons(recipe('r', [line('Asperge'), line('Petit pois')])).label, 'Printemps · Été');
+// jamais de saison en même temps : aucune saison
+const melange = recipe('x', [line('Asperge'), line('Butternut')]);
+assert.deepEqual(recipeSeasons(melange), { keys: [], allYear: false, label: '' });
+assert.equal(matchesSeasonFilter(null, recipeSeasons(melange)), true);
+assert.equal(matchesSeasonFilter('ete', recipeSeasons(ratatouille)), true);
+assert.equal(matchesSeasonFilter('hiver', recipeSeasons(ratatouille)), false);
+assert.equal(matchesSeasonFilter('annee', recipeSeasons(ratatouille)), false);
+assert.equal(matchesSeasonFilter('now', recipeSeasons(ratatouille), seasonInfo(ratatouille, DECEMBRE)), false);
+assert.equal(matchesSeasonFilter('now', recipeSeasons(ratatouille), seasonInfo(ratatouille, JUILLET)), true);
 
 /* ---------------------------------------------------------------- numéro de semaine */
 assert.equal(weekKey(new Date(2026, 11, 21)), weekKey(new Date(2026, 11, 27))); // lundi = dimanche
